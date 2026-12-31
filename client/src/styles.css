@@ -2687,3 +2687,57 @@ textarea::placeholder {
   font-weight: 600;
   margin: 0 0 4px;
 }
+
+/* --------------------------------------------------------- telas baixinhas
+   Laptops de altura ~768px (ex.: 1366x768): apertamos o ritmo vertical —
+   paddings, margens e o QR menores — para rolar bem menos (páginas leves
+   como "Acesso móvel" cabem na tela inteira). Em monitores altos (≥ ~820px
+   de viewport) nada muda. */
+
+@media (max-height: 820px) and (min-width: 920px) {
+  .main {
+    padding: 20px 40px 28px;
+  }
+
+  .page-head {
+    margin-bottom: 12px;
+  }
+
+  .section {
+    margin-top: 18px;
+  }
+
+  .section-head {
+    margin-bottom: 8px;
+  }
+
+  .card {
+    padding: 13px 16px;
+  }
+
+  .quote-card {
+    padding: 15px 18px 13px;
+  }
+
+  .continue-card + .continue-card {
+    margin-top: 8px;
+  }
+
+  .addr-card {
+    gap: 9px;
+  }
+
+  .addr-steps {
+    margin-top: 8px;
+    gap: 7px;
+  }
+
+  .qr-card {
+    gap: 14px;
+  }
+
+  .qr-box svg {
+    width: 128px;
+    height: 128px;
+  }
+}
