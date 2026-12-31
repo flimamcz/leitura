@@ -3,6 +3,7 @@ import { COVERS } from '../covers.js';
 import { compressImage } from '../image.js';
 import { IconImage } from '../icons.jsx';
 import { assetUrl } from '../api.js';
+import { todayStr } from '../utils.js';
 import Rating from './Rating.jsx';
 
 const STATUS_OPTIONS = [
@@ -19,6 +20,11 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
   const [cover, setCover] = useState(initial?.cover ?? -1);
   const [rating, setRating] = useState(initial?.rating ?? null);
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  // Data de conclusão (ao marcar "Já li"): pré-preenchida com o dia já
+  // registrado do livro ou com hoje; o usuário pode escolher outro dia.
+  const [finishedDate, setFinishedDate] = useState(() =>
+    initial?.finished_at ? String(initial.finished_at).slice(0, 10) : todayStr()
+  );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -73,6 +79,8 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
           status,
           cover,
           rating,
+          // Só manda a data quando o livro está como lido e há dia escolhido.
+          ...(status === 'finished' && finishedDate ? { finished_at: finishedDate } : {}),
           notes: notes.trim(),
         },
         image
@@ -224,6 +232,22 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
           ))}
         </div>
       </div>
+
+      {status === 'finished' ? (
+        <div className="field">
+          <label htmlFor="bf-finished">Quando você terminou?</label>
+          <input
+            id="bf-finished"
+            type="date"
+            value={finishedDate}
+            max={todayStr()}
+            onChange={(e) => setFinishedDate(e.target.value)}
+          />
+          <small className="muted field-hint">
+            Escolha o dia em que concluiu o livro — as estatísticas contam a partir dele.
+          </small>
+        </div>
+      ) : null}
 
       {error ? (
         <p className="form-error" role="alert">

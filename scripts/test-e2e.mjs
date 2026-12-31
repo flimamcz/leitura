@@ -314,6 +314,56 @@ try {
     await api.del(`/api/books/${r.data.id}`);
   });
 
+  await test('data escolhida ao marcar como lido vale para fim e início', async () => {
+    const r = await api.post('/api/books', { title: 'Data retroativa', total_pages: 70 });
+    const fin = await api.patch(`/api/books/${r.data.id}`, {
+      status: 'finished',
+      finished_at: '2026-11-15',
+    });
+    assert.equal(fin.data.status, 'finished');
+    assert.ok(
+      String(fin.data.finished_at).startsWith('2026-11-15'),
+      'fim deve ser o dia escolhido'
+    );
+    assert.ok(
+      String(fin.data.started_at).startsWith('2026-11-15'),
+      'início coerente com o dia escolhido'
+    );
+
+    // correção posterior da data, sem trocar o status
+    const fix = await api.patch(`/api/books/${r.data.id}`, { finished_at: '2026-11-20' });
+    assert.ok(String(fix.data.finished_at).startsWith('2026-11-20'));
+    await api.del(`/api/books/${r.data.id}`);
+  });
+
+  await test('cadastro já lido com data escolhida', async () => {
+    const r = await api.post('/api/books', {
+      title: 'Lido on the road',
+      total_pages: 90,
+      status: 'finished',
+      finished_at: '2026-10-01',
+    });
+    assert.equal(r.status, 201);
+    assert.ok(String(r.data.finished_at).startsWith('2026-10-01'));
+    assert.ok(String(r.data.started_at).startsWith('2026-10-01'));
+    await api.del(`/api/books/${r.data.id}`);
+  });
+
+  await test('data de conclusão inválida → 400 (POST e PATCH)', async () => {
+    const badPost = await api.post('/api/books', {
+      title: 'Data ruim',
+      total_pages: 10,
+      status: 'finished',
+      finished_at: '15/11/2026',
+    });
+    assert.equal(badPost.status, 400);
+
+    const r = await api.post('/api/books', { title: 'Data boa', total_pages: 10 });
+    const badPatch = await api.patch(`/api/books/${r.data.id}`, { finished_at: '2026-02-30' });
+    assert.equal(badPatch.status, 400, '30 de fevereiro não existe');
+    await api.del(`/api/books/${r.data.id}`);
+  });
+
   await test('fila: reordenar (POST /api/books/reorder)', async () => {
     const d = await api.post('/api/books', { title: 'Esquilo', total_pages: 90 });
     const s = await api.post('/api/books', { title: 'Sófocles', total_pages: 110 });

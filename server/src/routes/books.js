@@ -17,6 +17,24 @@ function parseRating(raw) {
   return { ok: true, value: n };
 }
 
+// Data de conclusão escolhida pelo usuário no formulário: "YYYY-MM-DD"
+// (formato do <input type="date">). Retorna a data válida ou null; valores
+// fora do formato ou do calendário são recusados pela chamada (400).
+function parseDateOnly(raw) {
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const [y, m, d] = raw.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+    return null;
+  }
+  return raw;
+}
+
+// Data escolhida guardada com meio-dia no mesmo formato dos demais
+// timestamps ("YYYY-MM-DD HH:MM:SS"): o meio-dia evita que o cliente
+// interprete a data como UTC e exiba o dia anterior (fuso negativo).
+const atNoon = (day) => `${day} 12:00:00`;
+
 async function getBookOrFail(req, res) {
   const book = await db.get('SELECT * FROM books WHERE id = ?', Number(req.params.id));
   if (!book) {
@@ -26,13 +44,16 @@ async function getBookOrFail(req, res) {
   return book;
 }
 
-async function addSession(bookId, pages, createdAt) {
+// Sessão de leitura. `day` (YYYY-MM-DD) é o dia que conta nas estatísticas —
+// ao marcar como lido com data escolhida, a sessão cai naquele dia (não em
+// hoje), evitando inflar o streak de quem registra retroativamente.
+async function addSession(bookId, pages, createdAt, day) {
   if (pages === 0) return;
   await db.run(
     'INSERT INTO sessions (book_id, pages, day, created_at) VALUES (?, ?, ?, ?)',
     bookId,
     pages,
-    todayStr(),
+    day ?? todayStr(),
     createdAt
   );
 }
@@ -86,6 +107,15 @@ router.post(
       return res.status(400).json({ error: 'A nota deve ser um número inteiro de 1 a 5.' });
     }
 
+    // Data de conclusão escolhida no formulário (opcional). Sem ela, vale agora.
+    let finishedDate = null;
+    if (req.body?.finished_at !== undefined && req.body?.finished_at !== null) {
+      finishedDate = parseDateOnly(req.body.finished_at);
+      if (!finishedDate) {
+        return res.status(400).json({ error: 'Data de conclusão inválida.' });
+      }
+    }
+
     const st = VALID_STATUS.includes(status) ? status : 'want_to_read';
     const now = nowStr();
     const posRow = await db.get('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM books');
@@ -103,13 +133,21 @@ router.post(
       String(notes ?? ''),
       Number.isInteger(cover) ? cover : -1,
       ratingParsed.value,
-      st === 'want_to_read' ? null : now,
-      st === 'finished' ? now : null,
+      // Começou a ler: agora (lendo) ou o dia escolhido (já li — mantém
+      // início e fim coerentes quando o usuário registra retroativamente).
+      st === 'want_to_read'
+        ? null
+        : st === 'finished' && finishedDate
+          ? atNoon(finishedDate)
+          : now,
+      st === 'finished' ? (finishedDate ? atNoon(finishedDate) : now) : null,
       now,
       now
     );
 
-    if (st === 'finished') await addSession(info.lastInsertRowid, pages, now);
+    if (st === 'finished') {
+      await addSession(info.lastInsertRowid, pages, now, finishedDate ?? todayStr());
+    }
 
     res.status(201).json(await db.get('SELECT * FROM books WHERE id = ?', info.lastInsertRowid));
   })
@@ -152,6 +190,15 @@ router.patch(
     const b = req.body ?? {};
     const next = { ...book };
     const now = nowStr();
+
+    // Data de conclusão enviada pelo formulário (opcional).
+    let bFinishedDate = null;
+    if (b.finished_at !== undefined && b.finished_at !== null) {
+      bFinishedDate = parseDateOnly(b.finished_at);
+      if (!bFinishedDate) {
+        return res.status(400).json({ error: 'Data de conclusão inválida.' });
+      }
+    }
 
     if (b.title !== undefined) {
       const t = String(b.title).trim();
@@ -203,9 +250,16 @@ router.patch(
         if (b.status === 'finished') {
           // Marcar como lido registra o fim — e garante que o início também
           // exista (ex.: livro que foi de "quero ler" direto para "já li").
+          // Com data escolhida no formulário, inicio e fim usam esse dia.
+          const day = bFinishedDate ?? todayStr();
           if (!next.started_at) next.started_at = now;
-          next.finished_at = now;
-          await addSession(book.id, next.total_pages - book.current_page, now);
+          next.finished_at = bFinishedDate ? atNoon(bFinishedDate) : now;
+          await addSession(
+            book.id,
+            next.total_pages - book.current_page,
+            now,
+            day
+          );
           next.current_page = next.total_pages;
         }
 
@@ -215,6 +269,15 @@ router.patch(
           next.current_page = 0;
         }
       }
+    }
+
+    // Correção/definição da data de conclusão em livro já lido (o formulário
+    // envia a data junto ao status). Mantém início ≤ fim: se o início
+    // registrado for posterior ao dia escolhido, ele passa a ser esse dia.
+    if (bFinishedDate && next.status === 'finished') {
+      next.finished_at = atNoon(bFinishedDate);
+      const startedDay = next.started_at ? String(next.started_at).slice(0, 10) : null;
+      if (!startedDay || startedDay > bFinishedDate) next.started_at = atNoon(bFinishedDate);
     }
 
     next.updated_at = now;
