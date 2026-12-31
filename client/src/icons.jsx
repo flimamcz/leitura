@@ -29,8 +29,13 @@ import {
   FiCamera,
   FiSettings,
   FiCopy,
+  FiLogOut,
+  FiLock,
+  FiMail,
+  FiUserPlus,
+  FiKey,
 } from 'react-icons/fi';
-import { TbFlame, TbLibrary, TbListDetails, TbDeviceMobile } from 'react-icons/tb';
+import { TbFlame, TbLibrary, TbListDetails, TbDeviceMobile, TbCrown } from 'react-icons/tb';
 
 // Envolve um ícone do react-icons com tamanho padrão (20) e aria-hidden.
 function icon(Comp) {
@@ -71,6 +76,12 @@ export const IconCamera = icon(FiCamera);
 export const IconSettings = icon(FiSettings);
 export const IconCopy = icon(FiCopy);
 export const IconMobile = icon(TbDeviceMobile);
+export const IconCrown = icon(TbCrown);
+export const IconLogout = icon(FiLogOut);
+export const IconLock = icon(FiLock);
+export const IconMail = icon(FiMail);
+export const IconUserPlus = icon(FiUserPlus);
+export const IconKey = icon(FiKey);
 
 // Estrela de favorito: contorno ou preenchida.
 export function IconStar({ filled = false, size = 20, ...props }) {

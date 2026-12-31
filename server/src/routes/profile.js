@@ -20,36 +20,39 @@ const DEFAULTS = {
   palette: 'rose',
 };
 
-async function getSetting(key) {
-  const row = await db.get('SELECT value FROM settings WHERE key = ?', key);
+// Configurações são por usuário (user_id) — cada conta tem o próprio
+// perfil, paleta e citação.
+async function getSetting(uid, key) {
+  const row = await db.get('SELECT value FROM settings WHERE user_id = ? AND key = ?', uid, key);
   return row === undefined ? DEFAULTS[key] : row.value;
 }
 
-async function setSetting(key, value) {
+async function setSetting(uid, key, value) {
   await db.run(
-    `INSERT INTO settings (key, value) VALUES (?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    `INSERT INTO settings (user_id, key, value) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`,
+    uid,
     key,
     value
   );
 }
 
-async function readProfile() {
+async function readProfile(uid) {
   return {
-    name: await getSetting('profile_name'),
-    avatar: await getSetting('profile_avatar'),
-    appName: await getSetting('app_name'),
-    showQuote: (await getSetting('show_quote')) === '1',
-    quoteCategory: await getSetting('quote_category'),
-    palette: await getSetting('palette'),
+    name: await getSetting(uid, 'profile_name'),
+    avatar: await getSetting(uid, 'profile_avatar'),
+    appName: await getSetting(uid, 'app_name'),
+    showQuote: (await getSetting(uid, 'show_quote')) === '1',
+    quoteCategory: await getSetting(uid, 'quote_category'),
+    palette: await getSetting(uid, 'palette'),
   };
 }
 
 // GET /api/profile — perfil + configurações (nome, foto, nome do app, citação)
 router.get(
   '/',
-  ah(async (_req, res) => {
-    res.json(await readProfile());
+  ah(async (req, res) => {
+    res.json(await readProfile(req.uid));
   })
 );
 
@@ -64,7 +67,7 @@ router.patch(
       if (name.length > 60) {
         return res.status(400).json({ error: 'O nome pode ter no máximo 60 caracteres.' });
       }
-      await setSetting('profile_name', name);
+      await setSetting(req.uid, 'profile_name', name);
     }
 
     if (b.avatar !== undefined) {
@@ -75,7 +78,7 @@ router.patch(
       if (avatar.length > 2 * 1024 * 1024) {
         return res.status(400).json({ error: 'A foto de perfil é muito grande.' });
       }
-      await setSetting('profile_avatar', avatar);
+      await setSetting(req.uid, 'profile_avatar', avatar);
     }
 
     if (b.appName !== undefined) {
@@ -83,11 +86,11 @@ router.patch(
       if (appName.length > 40) {
         return res.status(400).json({ error: 'O nome do app pode ter no máximo 40 caracteres.' });
       }
-      await setSetting('app_name', appName);
+      await setSetting(req.uid, 'app_name', appName);
     }
 
     if (b.showQuote !== undefined) {
-      await setSetting('show_quote', b.showQuote ? '1' : '0');
+      await setSetting(req.uid, 'show_quote', b.showQuote ? '1' : '0');
     }
 
     if (b.quoteCategory !== undefined) {
@@ -95,7 +98,7 @@ router.patch(
       if (!CATEGORIES.includes(cat)) {
         return res.status(400).json({ error: 'Categoria de citação inválida.' });
       }
-      await setSetting('quote_category', cat);
+      await setSetting(req.uid, 'quote_category', cat);
     }
 
     if (b.palette !== undefined) {
@@ -103,10 +106,10 @@ router.patch(
       if (!PALETTES.includes(pal)) {
         return res.status(400).json({ error: 'Paleta de cores inválida.' });
       }
-      await setSetting('palette', pal);
+      await setSetting(req.uid, 'palette', pal);
     }
 
-    res.json(await readProfile());
+    res.json(await readProfile(req.uid));
   })
 );
 

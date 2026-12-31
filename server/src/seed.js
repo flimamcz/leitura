@@ -2,8 +2,9 @@ import { db } from './db.js';
 import { nowStr, daysAgoStr } from './dates.js';
 
 // Dados de exemplo — carregados apenas em uma estante vazia, via botão "Carregar exemplos".
-export async function seedDatabase() {
-  const countRow = await db.get('SELECT COUNT(*) AS c FROM books');
+// Tudo pertence ao usuário que pediu (uid).
+export async function seedDatabase(uid = 1) {
+  const countRow = await db.get('SELECT COUNT(*) AS c FROM books WHERE user_id = ?', uid);
   if (countRow.c > 0) return { seeded: false, books: 0 };
 
   const now = nowStr();
@@ -137,8 +138,9 @@ export async function seedDatabase() {
   await db.transaction(async () => {
     for (const b of sample) {
       await db.run(
-        `INSERT INTO books (title, author, total_pages, current_page, status, position, notes, cover, rating, started_at, finished_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO books (user_id, title, author, total_pages, current_page, status, position, notes, cover, rating, started_at, finished_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        uid,
         b.title,
         b.author,
         b.total_pages,
@@ -156,21 +158,23 @@ export async function seedDatabase() {
     }
 
     // Sessões de leitura do livro "Duna" (últimos 14 dias, somando 214 páginas)
-    const duna = await db.get(`SELECT id FROM books WHERE title = 'Duna'`);
+    const duna = await db.get(`SELECT id FROM books WHERE title = 'Duna' AND user_id = ?`, uid);
     if (duna) {
       const perDay = [18, 12, 16, 20, 14, 18, 12, 16, 20, 14, 18, 12, 10]; // dias -13..-1 (soma 200)
       for (const [i, pages] of perDay.entries()) {
         await db.run(
-          'INSERT INTO sessions (book_id, pages, day, created_at) VALUES (?, ?, ?, ?)',
+          'INSERT INTO sessions (book_id, user_id, pages, day, created_at) VALUES (?, ?, ?, ?, ?)',
           duna.id,
+          uid,
           pages,
           daysAgoStr(13 - i),
           `${daysAgoStr(13 - i)} 22:10:00`
         );
       }
       await db.run(
-        'INSERT INTO sessions (book_id, pages, day, created_at) VALUES (?, ?, ?, ?)',
+        'INSERT INTO sessions (book_id, user_id, pages, day, created_at) VALUES (?, ?, ?, ?, ?)',
         duna.id,
+        uid,
         14,
         daysAgoStr(0),
         now
@@ -179,13 +183,15 @@ export async function seedDatabase() {
 
     // Coleções de exemplo
     const fav = await db.run(
-      'INSERT INTO collections (name, color, created_at) VALUES (?, ?, ?)',
+      'INSERT INTO collections (user_id, name, color, created_at) VALUES (?, ?, ?, ?)',
+      uid,
       'Favoritos',
       'accent',
       now
     );
     const fic = await db.run(
-      'INSERT INTO collections (name, color, created_at) VALUES (?, ?, ?)',
+      'INSERT INTO collections (user_id, name, color, created_at) VALUES (?, ?, ?, ?)',
+      uid,
       'Ficção científica',
       'blue',
       now
@@ -194,7 +200,7 @@ export async function seedDatabase() {
     const ficcao = fic.lastInsertRowid;
 
     const bookIdByTitle = async (title) =>
-      (await db.get('SELECT id FROM books WHERE title = ?', title)).id;
+      (await db.get('SELECT id FROM books WHERE title = ? AND user_id = ?', title, uid)).id;
 
     for (const t of ['O Nome do Vento', 'Duna', 'O Mestre e Margarida']) {
       await db.run(
@@ -213,8 +219,9 @@ export async function seedDatabase() {
 
     // Meta anual de exemplo
     await db.run(
-      `INSERT INTO settings (key, value) VALUES ('annual_goal', '24')
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      `INSERT INTO settings (user_id, key, value) VALUES (?, 'annual_goal', '24')
+       ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`,
+      uid
     );
   })();
 

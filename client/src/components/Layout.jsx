@@ -16,10 +16,13 @@ import {
   IconChevronRight,
   IconUser,
   IconMobile,
+  IconCrown,
+  IconLogout,
 } from '../icons.jsx';
 import Sheet from './Sheet.jsx';
 import Ambient from './Ambient.jsx';
 import { useProfile } from '../ProfileContext.jsx';
+import { useAuth } from '../AuthContext.jsx';
 
 // Navegação completa (sidebar no desktop)
 const NAV = [
@@ -76,6 +79,15 @@ export default function Layout({ children }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
   const { profile } = useProfile();
+  const { user, logout } = useAuth();
+  // Administração só aparece na versão hospedada, e só para quem é admin.
+  const isAdmin = user?.role === 'admin';
+  const navItems = isAdmin
+    ? [...NAV, { to: '/admin', label: 'Administração', Icon: IconCrown }]
+    : NAV;
+  const moreItems = isAdmin
+    ? [...MORE_ITEMS, { to: '/admin', label: 'Administração', Icon: IconCrown }]
+    : MORE_ITEMS;
 
   useEffect(() => {
     const palette = profile.palette || 'rose';
@@ -103,7 +115,9 @@ export default function Layout({ children }) {
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   const ThemeIcon = theme === 'dark' ? IconSun : IconMoon;
   const themeLabel = theme === 'dark' ? 'Modo claro' : 'Modo escuro';
-  const isMoreActive = MORE_PATHS.some((p) => location.pathname.startsWith(p));
+  const isMoreActive = [...MORE_PATHS, ...(isAdmin ? ['/admin'] : [])].some((p) =>
+    location.pathname.startsWith(p)
+  );
 
   return (
     <div className="app">
@@ -120,7 +134,7 @@ export default function Layout({ children }) {
         </Link>
 
         <nav className="side-nav" aria-label="Navegação principal">
-          {NAV.map(({ to, label, Icon, end }) => (
+          {navItems.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -134,6 +148,17 @@ export default function Layout({ children }) {
         </nav>
 
         <div className="side-foot-wrap">
+          {user && (
+            <div className="side-user">
+              <span className="side-user-name" title={user.email}>
+                {user.username}
+              </span>
+              <button type="button" className="side-user-out" onClick={logout} title="Sair">
+                <IconLogout size={16} />
+                <span>Sair</span>
+              </button>
+            </div>
+          )}
           <button type="button" className="side-link theme-side" onClick={toggleTheme}>
             <ThemeIcon size={19} />
             <span>{themeLabel}</span>
@@ -173,7 +198,7 @@ export default function Layout({ children }) {
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Mais">
         <nav className="more-list" aria-label="Mais seções">
-          {MORE_ITEMS.map(({ to, label, Icon }) => (
+          {moreItems.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} className={({ isActive }) => `more-link${isActive ? ' active' : ''}`}>
               <span className="more-icon">
                 <Icon size={19} />
@@ -182,6 +207,21 @@ export default function Layout({ children }) {
               <IconChevronRight size={16} className="muted" />
             </NavLink>
           ))}
+          {user && (
+            <button
+              type="button"
+              className="more-link more-logout"
+              onClick={() => {
+                setMoreOpen(false);
+                logout();
+              }}
+            >
+              <span className="more-icon">
+                <IconLogout size={19} />
+              </span>
+              <span className="more-label">Sair ({user.username})</span>
+            </button>
+          )}
         </nav>
       </Sheet>
 

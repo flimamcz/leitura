@@ -1686,6 +1686,8 @@ svg {
 
 input[type='text'],
 input[type='number'],
+input[type='password'],
+input[type='email'],
 textarea {
   width: 100%;
   padding: 11px 13px;
@@ -2833,4 +2835,311 @@ textarea::placeholder {
     width: 128px;
     height: 128px;
   }
+}
+
+/* ----------------------------------------------------------------- login
+   Telas de conta (só na versão hospedada) e splash de boot. */
+
+.auth-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 30px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-title {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: var(--ink);
+  margin-bottom: -8px;
+}
+
+.auth-sub {
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  margin-bottom: 4px;
+}
+
+.auth-input {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--input-bg);
+  padding: 0 12px;
+  color: var(--ink-3);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.auth-input:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.auth-input input {
+  border: none;
+  background: transparent;
+  padding: 11px 0;
+}
+
+.auth-input input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.auth-error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  font-size: 0.85rem;
+  padding: 10px 12px;
+  border-radius: 10px;
+  line-height: 1.45;
+}
+
+.auth-submit {
+  width: 100%;
+  padding: 12px;
+  font-size: 0.95rem;
+}
+
+.auth-alt {
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+.auth-alt a {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.auth-splash {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.auth-splash-title {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+
+.auth-splash-hint {
+  font-size: 0.85rem;
+  color: var(--ink-3);
+  text-align: center;
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------- usuário logado (navegação) */
+
+.side-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--inset-bg);
+}
+
+.side-user-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-user-out {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 6px;
+  border-radius: 8px;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.side-user-out:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.more-logout {
+  border: none;
+  background: transparent;
+  width: 100%;
+  cursor: pointer;
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------ painel do admin */
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-row {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  box-shadow: var(--shadow);
+}
+
+.admin-id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.admin-avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.admin-name {
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-mail {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  word-break: break-all;
+}
+
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.admin-badge.user {
+  background: var(--paper-deep);
+  color: var(--ink-2);
+}
+
+.admin-meta {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.admin-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.admin-action {
+  padding: 8px 12px;
+  font-size: 0.82rem;
+}
+
+.admin-danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.admin-form {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.admin-form input {
+  flex: 1 1 200px;
+}
+
+.admin-confirm {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--danger-soft);
+  color: var(--danger-deep);
+  padding: 11px 13px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.admin-confirm-btns {
+  display: flex;
+  gap: 8px;
 }

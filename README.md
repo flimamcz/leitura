@@ -125,6 +125,33 @@ e as imagens de capa são prefixados). A página **Acesso móvel**, em modo
 hospedado, mostra a URL pública do app — o QR code funciona de qualquer
 lugar, não só na rede local.
 
+### Login e contas (na versão hospedada)
+
+Na nuvem, cada pessoa entra com a própria conta — livros, coleções,
+estatísticas e perfil são isolados por usuário (`user_id` em todas as
+tabelas; recurso de outra conta responde 404, como se não existisse). No
+**exe não existe login**: é o app pessoal offline, dados do "dono único".
+
+- **Cadastro livre** — em `/cadastrar`: usuário (8 a 30 caracteres),
+  e-mail e senha (mínimo 8). A senha vira hash scrypt com salt (nunca em
+  texto puro).
+- **Sessão** — token JWT (HS256, expira em 30 dias) enviado em
+  `Authorization: Bearer …`; o segredo fica na tabela `settings` (sobrevive
+  ao restart do container no Render).
+- **Super admin** — no painel do Render (Environment), defina
+  `ESTANTE_ADMIN_USER` (8+ caracteres), `ESTANTE_ADMIN_PASSWORD` (8+) e
+  opcionalmente `ESTANTE_ADMIN_EMAIL`. Na próxima subida a conta é criada —
+  ou a senha é sincronizada (o ambiente é a fonte da verdade: trocar a
+  variável e reiniciar recupera o acesso). No app, a coroa leva à página
+  **Administração**: lista as contas, redefine senhas e apaga contas (com
+  todos os dados).
+- **Proteções** — freio de força bruta no login e no cadastro (excesso de
+  tentativas → 429 por alguns minutos, por IP), mensagem genérica no login
+  (não revela se o usuário existe), comparação de senha em tempo constante
+  e validação de todo input no servidor.
+- **Zerar o banco da nuvem** — `node scripts/reset-cloud.mjs` (com
+  `TURSO_URL` e `TURSO_AUTH_TOKEN` no ambiente; pede confirmação digitada).
+
 ### Levar os dados locais para a nuvem (opcional)
 
 ```bash
@@ -222,6 +249,13 @@ Otimizações aplicadas ao app:
 | POST   | `/api/seed`             | Carrega dados de exemplo (estante vazia) |
 | GET    | `/api/profile`          | Perfil + configurações (nome, foto, nome do app, citação) |
 | PATCH  | `/api/profile`          | Atualiza perfil/configurações (envio parcial) |
+| GET    | `/api/auth/config`      | Se o login está ativo (exe: não; nuvem: sim) |
+| POST   | `/api/auth/register`    | Cria conta `{username, email, password}` |
+| POST   | `/api/auth/login`       | Entra `{username (ou e-mail), password}` → JWT |
+| GET    | `/api/auth/me`          | Conta atual (exige token)             |
+| GET    | `/api/admin/users`      | (admin) Lista contas com contagens    |
+| PATCH  | `/api/admin/users/:id`  | (admin) Redefine senha `{password}`   |
+| DELETE | `/api/admin/users/:id`  | (admin) Apaga conta e todos os dados  |
 
 ## Estrutura
 
@@ -232,16 +266,18 @@ Otimizações aplicadas ao app:
 │       ├── pages/        # Home, Shelf, MyYear, ReadingNow, Collections, MyList,
 │       │                 # AllBooks, BookDetail, Stats, Profile
 │       ├── ProfileContext.jsx # perfil/configurações compartilhados (nome, app, citação)
+│       ├── AuthContext.jsx    # login/sessão/JWT (só na versão hospedada)
 │       ├── quotes.js     # 33 citações por categoria + rotação do dia
 │       ├── fonts.css     # @font-face auto-hospedado (gerado por fetch-fonts.mjs)
 │       ├── fonts/        # woff2 latin (Fraunces + Inter) — funciona offline
 │       └── styles.css    # design system (tokens, paletas, mobile-first, claro/escuro)
 ├── server/          # Express + SQLite (node:sqlite)
-│   ├── src/routes/       # books.js, stats.js, collections.js, profile.js
-│   ├── src/db.js         # schema (books, sessions, collections, settings)
+│   ├── src/routes/       # books, stats, collections, profile, auth, admin, network
+│   ├── src/db.js         # schema (users, books, sessions, collections, settings…)
+│   ├── src/auth.js       # JWT HS256 + scrypt + freio brute force + boot do admin
 │   ├── src/seed.js       # dados de exemplo
 │   └── data/             # estante.db (criado em runtime, fora do git)
 ├── standalone/      # runtime do Estante.exe (entry + assets embutidos)
-├── scripts/         # build-exe, test-e2e, test-exe, fetch-fonts
+├── scripts/         # build-exe, test-e2e, test-exe, fetch-fonts, migrate-cloud, reset-cloud
 └── release/         # Estante.exe gerado (fora do git)
 ```

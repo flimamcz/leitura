@@ -7,8 +7,13 @@ const router = Router();
 
 export const COLLECTION_COLORS = ['green', 'accent', 'blue', 'danger', 'lavender'];
 
+// Coleção do próprio usuário (IDOR: a de outro responde 404).
 async function getCollectionOrFail(req, res) {
-  const col = await db.get('SELECT * FROM collections WHERE id = ?', req.params.id);
+  const col = await db.get(
+    'SELECT * FROM collections WHERE id = ? AND user_id = ?',
+    req.params.id,
+    req.uid
+  );
   if (!col) res.status(404).json({ error: 'Coleção não encontrada.' });
   return col;
 }
@@ -16,13 +21,15 @@ async function getCollectionOrFail(req, res) {
 // GET /api/collections
 router.get(
   '/',
-  ah(async (_req, res) => {
+  ah(async (req, res) => {
     const rows = await db.all(
       `SELECT c.*, COUNT(bc.book_id) AS book_count
        FROM collections c
        LEFT JOIN book_collections bc ON bc.collection_id = c.id
+       WHERE c.user_id = ?
        GROUP BY c.id
-       ORDER BY c.created_at`
+       ORDER BY c.created_at`,
+      req.uid
     );
     res.json(rows);
   })
@@ -38,7 +45,8 @@ router.post(
 
     const color = COLLECTION_COLORS.includes(req.body?.color) ? req.body.color : 'green';
     const info = await db.run(
-      'INSERT INTO collections (name, color, created_at) VALUES (?, ?, ?)',
+      'INSERT INTO collections (user_id, name, color, created_at) VALUES (?, ?, ?, ?)',
+      req.uid,
       name,
       color,
       nowStr()
@@ -116,7 +124,12 @@ router.post(
   ah(async (req, res) => {
     const col = await getCollectionOrFail(req, res);
     if (!col) return;
-    const book = await db.get('SELECT id FROM books WHERE id = ?', req.params.bookId);
+    // O livro também precisa ser do próprio usuário (IDOR).
+    const book = await db.get(
+      'SELECT id FROM books WHERE id = ? AND user_id = ?',
+      req.params.bookId,
+      req.uid
+    );
     if (!book) return res.status(404).json({ error: 'Livro não encontrado.' });
 
     await db.run(

@@ -35,8 +35,14 @@ function parseDateOnly(raw) {
 // interprete a data como UTC e exiba o dia anterior (fuso negativo).
 const atNoon = (day) => `${day} 12:00:00`;
 
+// Livro já filtrado pelo dono (IDOR: livro de outro usuário responde 404 —
+// nem revela que ele existe).
 async function getBookOrFail(req, res) {
-  const book = await db.get('SELECT * FROM books WHERE id = ?', Number(req.params.id));
+  const book = await db.get(
+    'SELECT * FROM books WHERE id = ? AND user_id = ?',
+    Number(req.params.id),
+    req.uid
+  );
   if (!book) {
     res.status(404).json({ error: 'Livro não encontrado.' });
     return null;
@@ -47,11 +53,12 @@ async function getBookOrFail(req, res) {
 // Sessão de leitura. `day` (YYYY-MM-DD) é o dia que conta nas estatísticas —
 // ao marcar como lido com data escolhida, a sessão cai naquele dia (não em
 // hoje), evitando inflar o streak de quem registra retroativamente.
-async function addSession(bookId, pages, createdAt, day) {
+async function addSession(uid, bookId, pages, createdAt, day) {
   if (pages === 0) return;
   await db.run(
-    'INSERT INTO sessions (book_id, pages, day, created_at) VALUES (?, ?, ?, ?)',
+    'INSERT INTO sessions (book_id, user_id, pages, day, created_at) VALUES (?, ?, ?, ?, ?)',
     bookId,
+    uid,
     pages,
     day ?? todayStr(),
     createdAt
@@ -63,7 +70,7 @@ router.get(
   '/',
   ah(async (req, res) => {
     const { status, q } = req.query;
-    let rows = await db.all('SELECT * FROM books');
+    let rows = await db.all('SELECT * FROM books WHERE user_id = ?', req.uid);
 
     if (status && VALID_STATUS.includes(status)) {
       rows = rows.filter((b) => b.status === status);
@@ -118,12 +125,16 @@ router.post(
 
     const st = VALID_STATUS.includes(status) ? status : 'want_to_read';
     const now = nowStr();
-    const posRow = await db.get('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM books');
+    const posRow = await db.get(
+      'SELECT COALESCE(MAX(position), 0) + 1 AS p FROM books WHERE user_id = ?',
+      req.uid
+    );
     const position = posRow.p;
 
     const info = await db.run(
-      `INSERT INTO books (title, author, total_pages, current_page, status, position, notes, cover, rating, started_at, finished_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO books (user_id, title, author, total_pages, current_page, status, position, notes, cover, rating, started_at, finished_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      req.uid,
       t,
       String(author ?? '').trim(),
       pages,
@@ -146,7 +157,7 @@ router.post(
     );
 
     if (st === 'finished') {
-      await addSession(info.lastInsertRowid, pages, now, finishedDate ?? todayStr());
+      await addSession(req.uid, info.lastInsertRowid, pages, now, finishedDate ?? todayStr());
     }
 
     res.status(201).json(await db.get('SELECT * FROM books WHERE id = ?', info.lastInsertRowid));
@@ -163,7 +174,13 @@ router.post(
     const now = nowStr();
     await db.transaction(async () => {
       for (const [i, id] of ids.entries()) {
-        await db.run('UPDATE books SET position = ?, updated_at = ? WHERE id = ?', i + 1, now, id);
+        await db.run(
+          'UPDATE books SET position = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+          i + 1,
+          now,
+          id,
+          req.uid
+        );
       }
     })();
 
@@ -255,6 +272,7 @@ router.patch(
           if (!next.started_at) next.started_at = now;
           next.finished_at = bFinishedDate ? atNoon(bFinishedDate) : now;
           await addSession(
+            req.uid,
             book.id,
             next.total_pages - book.current_page,
             now,
@@ -342,7 +360,7 @@ router.post(
     }
 
     await db.transaction(async () => {
-      await addSession(book.id, delta, now);
+      await addSession(req.uid, book.id, delta, now);
       await db.run(
         'UPDATE books SET current_page = ?, status = ?, started_at = ?, finished_at = ?, updated_at = ? WHERE id = ?',
         finalPage,

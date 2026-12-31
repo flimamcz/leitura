@@ -8,6 +8,9 @@
 //         FK cascade (sessões/membros somem ao deletar o livro), meta anual,
 //         estatísticas e streak.
 // Fase B: banco novo + seed — 9 livros, coleções, meta 24 e streak de 14 dias.
+// Fase C: modo login (ESTANTE_AUTH=1) — cadastro, JWT, isolamento por
+//         usuário (IDOR), super admin por variáveis de ambiente e freio
+//         de força bruta (429).
 //
 // Uso: node scripts/test-e2e.mjs   (ou npm test)
 // ==========================================================================
@@ -63,10 +66,10 @@ function pickPort() {
   });
 }
 
-function startServer(dataDir, port) {
+function startServer(dataDir, port, extraEnv = {}) {
   const child = spawn(process.execPath, [SERVER_ENTRY], {
     cwd: ROOT,
-    env: { ...process.env, ESTANTE_DATA_DIR: dataDir, PORT: String(port) },
+    env: { ...process.env, ESTANTE_DATA_DIR: dataDir, PORT: String(port), ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const logs = [];
@@ -101,11 +104,14 @@ async function stopServer(srv) {
   });
 }
 
-function makeApi(port) {
+function makeApi(port, token) {
   async function req(method, urlPath, body) {
     const res = await fetch(`http://127.0.0.1:${port}${urlPath}`, {
       method,
-      headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
+      headers: {
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const ct = res.headers.get('content-type') ?? '';
@@ -742,6 +748,257 @@ try {
 } finally {
   await stopServer(srvB);
   fs.rmSync(tmpB, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+// ============================================================================
+// FASE C — modo login (ESTANTE_AUTH=1): contas, JWT, isolamento por usuário
+//          (IDOR), super admin por variáveis de ambiente e freio brute force.
+// ============================================================================
+const ADMIN_USER = 'supertest';
+const ADMIN_PASS = 'senhaAdmin123';
+const tmpC = fs.mkdtempSync(path.join(os.tmpdir(), 'estante-e2e-c-'));
+const portC = await pickPort();
+let srvC = startServer(tmpC, portC, {
+  ESTANTE_AUTH: '1',
+  ESTANTE_ADMIN_USER: ADMIN_USER,
+  ESTANTE_ADMIN_PASSWORD: ADMIN_PASS,
+});
+let dbC;
+
+try {
+  await waitHealth(portC);
+  dbC = new DatabaseSync(path.join(tmpC, 'estante.db'), { readOnly: true });
+  const apiC = makeApi(portC); // sem token
+  let adminApi = null;
+  let leitorApi = null;
+  let leitorToken = '';
+  let leitorId = 0;
+  let leitorBookId = 0;
+  let outroId = 0;
+  let outroApi = null;
+
+  await test('auth: /api/auth/config anuncia login ativo', async () => {
+    const r = await apiC.get('/api/auth/config');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.authEnabled, true);
+  });
+
+  await test('auth: rotas de dados sem token devolvem 401', async () => {
+    for (const p of ['/api/books', '/api/collections', '/api/stats', '/api/profile', '/api/admin/users']) {
+      const r = await apiC.get(p);
+      assert.equal(r.status, 401, `${p} deveria exigir login`);
+    }
+  });
+
+  await test('auth: cadastro valida usuário (8+), e-mail e senha (8+)', async () => {
+    const curto = await apiC.post('/api/auth/register', { username: 'curto', email: 'a@a.com', password: 'senhaforte1' });
+    assert.equal(curto.status, 400);
+    const emailRuim = await apiC.post('/api/auth/register', { username: 'usuariovalido', email: 'nao-e-email', password: 'senhaforte1' });
+    assert.equal(emailRuim.status, 400);
+    const senhaCurta = await apiC.post('/api/auth/register', { username: 'usuariovalido', email: 'a@a.com', password: '1234567' });
+    assert.equal(senhaCurta.status, 400);
+  });
+
+  await test('auth: cadastro cria conta e devolve JWT (3 segmentos)', async () => {
+    const r = await apiC.post('/api/auth/register', {
+      username: 'leitorteste',
+      email: 'Leitor@Exemplo.com',
+      password: 'senhaLeitor1',
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.data.user.role, 'user');
+    assert.equal(r.data.user.email, 'leitor@exemplo.com', 'e-mail deve ser normalizado');
+    assert.equal(r.data.token.split('.').length, 3, 'token deve ser JWT (header.payload.assinatura)');
+    leitorId = r.data.user.id;
+    leitorToken = r.data.token;
+    leitorApi = makeApi(portC, r.data.token);
+  });
+
+  await test('auth: usuário ou e-mail duplicado → 409', async () => {
+    const dupUser = await apiC.post('/api/auth/register', { username: 'leitorteste', email: 'outro@a.com', password: 'senhaforte1' });
+    assert.equal(dupUser.status, 409);
+    const dupEmail = await apiC.post('/api/auth/register', { username: 'outrousumaior', email: 'leitor@exemplo.com', password: 'senhaforte1' });
+    assert.equal(dupEmail.status, 409);
+  });
+
+  await test('auth: login senha errada → 401; correta → 200', async () => {
+    const bad = await apiC.post('/api/auth/login', { username: 'leitorteste', password: 'senhaerrada1' });
+    assert.equal(bad.status, 401);
+    const ok = await apiC.post('/api/auth/login', { username: 'leitorteste', password: 'senhaLeitor1' });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.data.token);
+  });
+
+  await test('auth: login também aceita e-mail', async () => {
+    const r = await apiC.post('/api/auth/login', { username: 'LEITOR@exemplo.com', password: 'senhaLeitor1' });
+    assert.equal(r.status, 200);
+  });
+
+  await test('auth: /me com token válido; token lixo/adulterado → 401', async () => {
+    const ok = await leitorApi.get('/api/auth/me');
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.user.username, 'leitorteste');
+
+    const lixo = await makeApi(portC, 'isso.nao.e.jwt').get('/api/auth/me');
+    assert.equal(lixo.status, 401);
+
+    const parts = leitorToken.split('.');
+    const sig = parts[2];
+    parts[2] = sig.slice(0, -1) + (sig.endsWith('A') ? 'B' : 'A');
+    const tampered = await makeApi(portC, parts.join('.')).get('/api/auth/me');
+    assert.equal(tampered.status, 401, 'assinatura adulterada deve ser recusada');
+  });
+
+  await test('admin: bootstrap pelas variáveis de ambiente cria o super admin', async () => {
+    const r = await apiC.post('/api/auth/login', { username: ADMIN_USER, password: ADMIN_PASS });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.user.role, 'admin');
+    adminApi = makeApi(portC, r.data.token);
+  });
+
+  await test('admin: conta comum não acessa /api/admin (403)', async () => {
+    const r = await leitorApi.get('/api/admin/users');
+    assert.equal(r.status, 403);
+  });
+
+  await test('IDOR: livros são isolados por usuário (do outro = 404)', async () => {
+    const criar = await leitorApi.post('/api/books', { title: 'Livro do Leitor', total_pages: 100 });
+    assert.equal(criar.status, 201);
+    leitorBookId = criar.data.id;
+
+    const reg = await apiC.post('/api/auth/register', { username: 'outroleitor', email: 'outro@exemplo.com', password: 'senhaOutro1' });
+    assert.equal(reg.status, 201);
+    outroId = reg.data.user.id;
+    outroApi = makeApi(portC, reg.data.token);
+
+    const lista = await outroApi.get('/api/books');
+    assert.deepEqual(lista.data, [], 'conta nova começa com estante vazia');
+
+    const meu = await outroApi.post('/api/books', { title: 'Livro do Outro', total_pages: 50 });
+    assert.equal(meu.status, 201);
+
+    const tentativas = [
+      () => outroApi.get(`/api/books/${leitorBookId}`),
+      () => outroApi.patch(`/api/books/${leitorBookId}`, { title: 'hackeado' }),
+      () => outroApi.post(`/api/books/${leitorBookId}/progress`, { current_page: 10 }),
+      () => outroApi.post(`/api/books/${leitorBookId}/cover`, { image: null }),
+      () => outroApi.del(`/api/books/${leitorBookId}`),
+    ];
+    for (const fn of tentativas) {
+      const r = await fn();
+      assert.equal(r.status, 404, 'livro alheio deve parecer inexistente');
+    }
+
+    // reorder não pode mexer em livro de outro
+    await outroApi.post('/api/books/reorder', { ids: [leitorBookId] });
+    const intacto = await leitorApi.get(`/api/books/${leitorBookId}`);
+    assert.equal(intacto.status, 200, 'livro continua com o dono');
+  });
+
+  await test('IDOR: coleções e vínculos são isolados por usuário', async () => {
+    const col = await leitorApi.post('/api/collections', { name: 'Coleção do Leitor' });
+    assert.equal(col.status, 201);
+
+    const lista = await outroApi.get('/api/collections');
+    assert.deepEqual(lista.data, []);
+
+    const nf = await outroApi.get(`/api/collections/${col.data.id}`);
+    assert.equal(nf.status, 404);
+
+    // não consegue colocar livro alheio na própria coleção
+    const minha = await outroApi.post('/api/collections', { name: 'Coleção do Outro' });
+    const add = await outroApi.post(`/api/collections/${minha.data.id}/books/${leitorBookId}`);
+    assert.equal(add.status, 404);
+  });
+
+  await test('IDOR: estatísticas e perfil são de cada conta', async () => {
+    const stats = await leitorApi.get('/api/stats');
+    assert.equal(stats.data.totals.total, 1);
+    const statsOutro = await outroApi.get('/api/stats');
+    assert.equal(statsOutro.data.totals.total, 1);
+
+    await leitorApi.patch('/api/profile', { name: 'Leitor', palette: 'salvia' });
+    const perfil = await leitorApi.get('/api/profile');
+    assert.equal(perfil.data.name, 'Leitor');
+    const perfilOutro = await outroApi.get('/api/profile');
+    assert.equal(perfilOutro.data.name, '', 'perfil do outro não é afetado');
+    assert.equal(perfilOutro.data.palette, 'rose');
+  });
+
+  await test('admin: lista contas com contagem de livros/coleções', async () => {
+    const r = await adminApi.get('/api/admin/users');
+    assert.equal(r.status, 200);
+    const nomes = r.data.map((u) => u.username);
+    assert.ok(nomes.includes(ADMIN_USER));
+    assert.ok(nomes.includes('leitorteste'));
+    assert.ok(nomes.includes('outroleitor'));
+    const leitor = r.data.find((u) => u.username === 'leitorteste');
+    assert.equal(leitor.book_count, 1);
+    assert.equal(leitor.collection_count, 1);
+    assert.equal(leitor.role, 'user');
+  });
+
+  await test('admin: redefine senha (senha curta → 400; velha falha, nova vale)', async () => {
+    const curta = await adminApi.patch(`/api/admin/users/${leitorId}`, { password: '123' });
+    assert.equal(curta.status, 400);
+
+    const reset = await adminApi.patch(`/api/admin/users/${leitorId}`, { password: 'novaSenha123' });
+    assert.equal(reset.status, 200);
+
+    const antiga = await apiC.post('/api/auth/login', { username: 'leitorteste', password: 'senhaLeitor1' });
+    assert.equal(antiga.status, 401);
+    const nova = await apiC.post('/api/auth/login', { username: 'leitorteste', password: 'novaSenha123' });
+    assert.equal(nova.status, 200);
+  });
+
+  await test('admin: não apaga a própria conta (400)', async () => {
+    const lista = await adminApi.get('/api/admin/users');
+    const eu = lista.data.find((u) => u.role === 'admin');
+    const r = await adminApi.del(`/api/admin/users/${eu.id}`);
+    assert.equal(r.status, 400);
+  });
+
+  await test('admin: apagar conta remove TODOS os dados dela', async () => {
+    const r = await adminApi.del(`/api/admin/users/${outroId}`);
+    assert.equal(r.status, 200);
+
+    const books = dbC.prepare('SELECT COUNT(*) AS c FROM books WHERE user_id = ?').get(outroId).c;
+    const cols = dbC.prepare('SELECT COUNT(*) AS c FROM collections WHERE user_id = ?').get(outroId).c;
+    const sess = dbC.prepare('SELECT COUNT(*) AS c FROM sessions WHERE user_id = ?').get(outroId).c;
+    const user = dbC.prepare('SELECT COUNT(*) AS c FROM users WHERE id = ?').get(outroId).c;
+    assert.equal(books, 0, 'livros do usuário apagado');
+    assert.equal(cols, 0, 'coleções do usuário apagado');
+    assert.equal(sess, 0, 'sessões do usuário apagado');
+    assert.equal(user, 0, 'conta apagada');
+
+    const lista = await adminApi.get('/api/admin/users');
+    assert.ok(!lista.data.some((u) => u.id === outroId));
+  });
+
+  await test('seed no modo login: exemplos pertencem a quem pediu', async () => {
+    const cheio = await leitorApi.post('/api/seed');
+    assert.equal(cheio.status, 409, 'leitor já tem livros — seed só em estante vazia');
+
+    const reg = await apiC.post('/api/auth/register', { username: 'seedzinho12', email: 'seed@exemplo.com', password: 'senhaSeed1' });
+    assert.equal(reg.status, 201);
+    const seed = await makeApi(portC, reg.data.token).post('/api/seed');
+    assert.equal(seed.status, 201);
+    assert.equal(seed.data.books, 9);
+  });
+
+  await test('brute force: excesso de logins errados → 429', async () => {
+    let got429 = false;
+    for (let i = 0; i < 16 && !got429; i++) {
+      const r = await apiC.post('/api/auth/login', { username: ADMIN_USER, password: 'senha-errada' });
+      if (r.status === 429) got429 = true;
+      else assert.equal(r.status, 401);
+    }
+    assert.ok(got429, 'deveria travar após excesso de tentativas erradas');
+  });
+} finally {
+  await stopServer(srvC);
+  try { dbC?.close(); } catch { /* já fechado */ }
+  fs.rmSync(tmpC, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
 // ------------------------------------------------------------------ resumo --
