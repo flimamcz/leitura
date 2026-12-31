@@ -130,7 +130,7 @@ export default function MyYear() {
         )}
       </section>
 
-      <div className="stat-grid">
+      <div className="stat-grid stat-grid--duo">
         <StatCard
           label="Concluídos no ano"
           value={finished}

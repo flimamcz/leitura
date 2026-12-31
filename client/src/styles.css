@@ -1124,8 +1124,12 @@ svg {
 
 .mini-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+
+.mini-grid > * {
+  min-width: 0;
 }
 
 .mini-card {
@@ -1345,8 +1349,12 @@ svg {
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.book-grid > * {
+  min-width: 0;
 }
 
 .book-card {
@@ -2026,8 +2034,15 @@ textarea::placeholder {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* Grade de 2 cartões (Meu ano): mantém 2 colunas no desktop em vez de
+   herdar as 4 colunas da página Estatísticas (specificity maior para
+   vencer a media query de desktop independentemente da ordem). */
+.stat-grid.stat-grid--duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .stat-card {
@@ -2171,7 +2186,7 @@ textarea::placeholder {
 
 @media (min-width: 640px) {
   .book-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -2217,11 +2232,11 @@ textarea::placeholder {
   }
 
   .stat-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .book-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
   }
 }
@@ -2303,8 +2318,14 @@ textarea::placeholder {
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* minmax(0,1fr): o trilho pode encolher abaixo do conteúdo — sem isso o
+     texto nowrap do cartão força a grade a estourar a largura no mobile. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.coll-grid > li {
+  min-width: 0;
 }
 
 .coll-card {
@@ -2569,7 +2590,7 @@ textarea::placeholder {
 
 @media (min-width: 640px) {
   .coll-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
