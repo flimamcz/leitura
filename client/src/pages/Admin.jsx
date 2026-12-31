@@ -31,8 +31,8 @@ export default function Admin() {
   }, [load]);
 
   async function resetPassword(target) {
-    if (newPassword.length < 8) {
-      toast('A senha precisa ter pelo menos 8 caracteres.', 'error');
+    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      toast('A senha precisa ter pelo menos 8 caracteres, com letras e números.', 'error');
       return;
     }
     setBusy(true);
@@ -137,7 +137,7 @@ export default function Admin() {
                     type="text"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Nova senha (mínimo 8)"
+                    placeholder="Nova senha (mín. 8, letras e números)"
                     aria-label={`Nova senha de ${u.username}`}
                   />
                   <button

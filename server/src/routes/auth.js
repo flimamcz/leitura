@@ -14,9 +14,11 @@ import { ah } from '../async-handler.js';
 
 const router = Router();
 
-// Usuário: 8 a 30 caracteres (letras, números, ponto ou underline).
-// E-mail: formato básico, único. Senha: mínimo 8 caracteres.
-const USERNAME_RE = /^[A-Za-z0-9_.]{8,30}$/;
+// Usuário: 5 a 30 caracteres (letras, números, ponto ou underline). A
+// comparação (duplicidade e login) ignora maiúsculas/minúsculas — "Filipe"
+// e "filipe" são a MESMA conta (evita personificação com usuário curto).
+// E-mail: formato básico, único. Senha: mínimo 8, com letras E números.
+const USERNAME_RE = /^[A-Za-z0-9_.]{5,30}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // Anti brute force: só conta FALHA de login; o teto é por IP.
@@ -59,7 +61,7 @@ router.post(
 
     if (!USERNAME_RE.test(username)) {
       return res.status(400).json({
-        error: 'O usuário precisa ter de 8 a 30 caracteres (letras, números, ponto ou _).',
+        error: 'O usuário precisa ter de 5 a 30 caracteres (letras, números, ponto ou _).',
       });
     }
     if (!EMAIL_RE.test(email) || email.length > 120) {
@@ -68,8 +70,18 @@ router.post(
     if (password.length < 8 || password.length > 200) {
       return res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
     }
+    // Reforço: senha só com letras (ou só números) é fácil de chutar.
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      return res
+        .status(400)
+        .json({ error: 'A senha precisa conter letras e números (mínimo 8 caracteres).' });
+    }
 
-    const dup = await db.get('SELECT id FROM users WHERE username = ? OR email = ?', username, email);
+    const dup = await db.get(
+      'SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR email = ?',
+      username,
+      email
+    );
     if (dup) {
       return res.status(409).json({ error: 'Já existe uma conta com esse usuário ou e-mail.' });
     }
@@ -122,7 +134,7 @@ router.post(
     }
 
     const u = await db.get(
-      'SELECT * FROM users WHERE username = ? OR email = ?',
+      'SELECT * FROM users WHERE LOWER(username) = LOWER(?) OR email = ?',
       ident,
       ident.toLowerCase()
     );

@@ -5,7 +5,7 @@ import { useAuth } from '../AuthContext.jsx';
 import { IconBookOpen, IconUser, IconMail, IconLock } from '../icons.jsx';
 
 // Mesmas regras do servidor (routes/auth.js) — erro cedo, sem viagem.
-const USERNAME_RE = /^[A-Za-z0-9_.]{8,30}$/;
+const USERNAME_RE = /^[A-Za-z0-9_.]{5,30}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function Register() {
@@ -20,9 +20,11 @@ export default function Register() {
 
   function validate() {
     if (!USERNAME_RE.test(username.trim()))
-      return 'O usuário precisa ter de 8 a 30 caracteres (letras, números, ponto ou _).';
+      return 'O usuário precisa ter de 5 a 30 caracteres (letras, números, ponto ou _).';
     if (!EMAIL_RE.test(email.trim())) return 'Informe um e-mail válido.';
     if (password.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.';
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password))
+      return 'A senha precisa conter letras e números.';
     if (password !== confirm) return 'As senhas não coincidem.';
     return '';
   }
@@ -70,7 +72,7 @@ export default function Register() {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="mínimo 8 caracteres"
+              placeholder="mínimo 5 caracteres"
             />
           </div>
         </div>

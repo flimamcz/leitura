@@ -145,10 +145,12 @@ export async function bootstrapAdmin() {
   const password = String(process.env.ESTANTE_ADMIN_PASSWORD ?? '');
   if (!username || !password) return null;
 
-  const usernameOk = /^[A-Za-z0-9_.]{8,30}$/.test(username);
-  if (!usernameOk || password.length < 8 || password.length > 200) {
+  const usernameOk = /^[A-Za-z0-9_.]{5,30}$/.test(username);
+  const passwordOk =
+    password.length >= 8 && password.length <= 200 && /[A-Za-z]/.test(password) && /\d/.test(password);
+  if (!usernameOk || !passwordOk) {
     console.error(
-      '⚠️  ESTANTE_ADMIN_USER/PASSWORD inválidos (usuário 8-30 chars [A-Za-z0-9_.], senha ≥ 8) — admin não criado.'
+      '⚠️  ESTANTE_ADMIN_USER/PASSWORD inválidos (usuário 5-30 chars [A-Za-z0-9_.], senha ≥ 8 com letras e números) — admin não criado.'
     );
     return null;
   }
@@ -158,7 +160,8 @@ export async function bootstrapAdmin() {
       .trim()
       .toLowerCase() || `${username.toLowerCase()}@admin.local`;
 
-  const existing = await db.get('SELECT id FROM users WHERE username = ?', username);
+  // Mesma regra do cadastro: maiúsculas/minúsculas não criam conta nova.
+  const existing = await db.get('SELECT id FROM users WHERE LOWER(username) = LOWER(?)', username);
   if (existing) {
     await db.run('UPDATE users SET password_hash = ?, role = ? WHERE id = ?', hashPassword(password), 'admin', existing.id);
     console.log(`👑 Super admin "${username}" sincronizado (senha do ambiente).`);

@@ -106,6 +106,10 @@ const INDEXES = [
   'CREATE INDEX IF NOT EXISTS idx_books_status ON books (status)',
   'CREATE INDEX IF NOT EXISTS idx_books_user ON books (user_id)',
   'CREATE INDEX IF NOT EXISTS idx_collections_user ON collections (user_id)',
+  // Unicidade de usuário sem diferenciar maiúsculas ("Filipe" = "filipe").
+  // Se um banco ANTIGO tiver pares que diferem só pelo case, a criação falha
+  // (engolida no catch) e a checagem LOWER(...) nas queries continua valendo.
+  'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_ci ON users (LOWER(username))',
 ];
 
 let raw = null; // node:sqlite (modo local)

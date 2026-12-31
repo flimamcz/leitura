@@ -132,22 +132,24 @@ estatísticas e perfil são isolados por usuário (`user_id` em todas as
 tabelas; recurso de outra conta responde 404, como se não existisse). No
 **exe não existe login**: é o app pessoal offline, dados do "dono único".
 
-- **Cadastro livre** — em `/cadastrar`: usuário (8 a 30 caracteres),
-  e-mail e senha (mínimo 8). A senha vira hash scrypt com salt (nunca em
-  texto puro).
+- **Cadastro livre** — em `/cadastrar`: usuário (5 a 30 caracteres, sem
+  diferenciar maiúsculas — "Filipe" e "filipe" são a mesma conta), e-mail e
+  senha (mínimo 8, com letras e números). A senha vira hash scrypt com salt
+  (nunca em texto puro).
 - **Sessão** — token JWT (HS256, expira em 30 dias) enviado em
   `Authorization: Bearer …`; o segredo fica na tabela `settings` (sobrevive
   ao restart do container no Render).
 - **Super admin** — no painel do Render (Environment), defina
-  `ESTANTE_ADMIN_USER` (8+ caracteres), `ESTANTE_ADMIN_PASSWORD` (8+) e
-  opcionalmente `ESTANTE_ADMIN_EMAIL`. Na próxima subida a conta é criada —
-  ou a senha é sincronizada (o ambiente é a fonte da verdade: trocar a
-  variável e reiniciar recupera o acesso). No app, a coroa leva à página
-  **Administração**: lista as contas, redefine senhas e apaga contas (com
-  todos os dados).
+  `ESTANTE_ADMIN_USER` (5+ caracteres), `ESTANTE_ADMIN_PASSWORD` (8+, letras
+  e números) e opcionalmente `ESTANTE_ADMIN_EMAIL`. Na próxima subida a conta
+  é criada — ou a senha é sincronizada (o ambiente é a fonte da verdade:
+  trocar a variável e reiniciar recupera o acesso). No app, a coroa leva à
+  página **Administração**: lista as contas, redefine senhas e apaga contas
+  (com todos os dados).
 - **Proteções** — freio de força bruta no login e no cadastro (excesso de
   tentativas → 429 por alguns minutos, por IP), mensagem genérica no login
-  (não revela se o usuário existe), comparação de senha em tempo constante
+  (não revela se o usuário existe), comparação de senha em tempo constante,
+  unicidade de usuário case-insensitive (índice único em `LOWER(username)`)
   e validação de todo input no servidor.
 - **Zerar o banco da nuvem** — `node scripts/reset-cloud.mjs` (com
   `TURSO_URL` e `TURSO_AUTH_TOKEN` no ambiente; pede confirmação digitada).

@@ -790,13 +790,17 @@ try {
     }
   });
 
-  await test('auth: cadastro valida usuário (8+), e-mail e senha (8+)', async () => {
-    const curto = await apiC.post('/api/auth/register', { username: 'curto', email: 'a@a.com', password: 'senhaforte1' });
-    assert.equal(curto.status, 400);
+  await test('auth: cadastro valida usuário (5-30), e-mail, senha (8+ com letras e números)', async () => {
+    const curto = await apiC.post('/api/auth/register', { username: 'abc', email: 'a@a.com', password: 'senhaforte1' });
+    assert.equal(curto.status, 400, 'usuário de 3 caracteres deve ser recusado');
     const emailRuim = await apiC.post('/api/auth/register', { username: 'usuariovalido', email: 'nao-e-email', password: 'senhaforte1' });
     assert.equal(emailRuim.status, 400);
     const senhaCurta = await apiC.post('/api/auth/register', { username: 'usuariovalido', email: 'a@a.com', password: '1234567' });
     assert.equal(senhaCurta.status, 400);
+    const soLetras = await apiC.post('/api/auth/register', { username: 'usuariovalido', email: 'a@a.com', password: 'somenteletras' });
+    assert.equal(soLetras.status, 400, 'senha sem números deve ser recusada');
+    // (senha só com números cai na mesma regra — uma chamada cobre as duas
+    // direções porque o rate limit de cadastro é de 10 tentativas/hora/IP)
   });
 
   await test('auth: cadastro cria conta e devolve JWT (3 segmentos)', async () => {
@@ -814,10 +818,12 @@ try {
     leitorApi = makeApi(portC, r.data.token);
   });
 
-  await test('auth: usuário ou e-mail duplicado → 409', async () => {
+  await test('auth: usuário duplicado (mesmo case ou não) ou e-mail → 409', async () => {
     const dupUser = await apiC.post('/api/auth/register', { username: 'leitorteste', email: 'outro@a.com', password: 'senhaforte1' });
     assert.equal(dupUser.status, 409);
-    const dupEmail = await apiC.post('/api/auth/register', { username: 'outrousumaior', email: 'leitor@exemplo.com', password: 'senhaforte1' });
+    const dupCase = await apiC.post('/api/auth/register', { username: 'LeitorTeste', email: 'outro2@a.com', password: 'senhaforte1' });
+    assert.equal(dupCase.status, 409, 'diferença de maiúsculas NÃO cria conta nova');
+    const dupEmail = await apiC.post('/api/auth/register', { username: 'outrousumaior', email: 'LEITOR@exemplo.com', password: 'senhaforte1' });
     assert.equal(dupEmail.status, 409);
   });
 
@@ -829,9 +835,11 @@ try {
     assert.ok(ok.data.token);
   });
 
-  await test('auth: login também aceita e-mail', async () => {
-    const r = await apiC.post('/api/auth/login', { username: 'LEITOR@exemplo.com', password: 'senhaLeitor1' });
-    assert.equal(r.status, 200);
+  await test('auth: login também aceita e-mail e maiúsculas diferentes', async () => {
+    const porEmail = await apiC.post('/api/auth/login', { username: 'LEITOR@exemplo.com', password: 'senhaLeitor1' });
+    assert.equal(porEmail.status, 200);
+    const porCase = await apiC.post('/api/auth/login', { username: 'LeitorTeste', password: 'senhaLeitor1' });
+    assert.equal(porCase.status, 200, 'login deve ignorar maiúsculas do usuário');
   });
 
   await test('auth: /me com token válido; token lixo/adulterado → 401', async () => {
@@ -979,7 +987,8 @@ try {
     const cheio = await leitorApi.post('/api/seed');
     assert.equal(cheio.status, 409, 'leitor já tem livros — seed só em estante vazia');
 
-    const reg = await apiC.post('/api/auth/register', { username: 'seedzinho12', email: 'seed@exemplo.com', password: 'senhaSeed1' });
+    // 'abc12' tem exatamente 5 caracteres — prova que o mínimo novo vale.
+    const reg = await apiC.post('/api/auth/register', { username: 'abc12', email: 'seed@exemplo.com', password: 'senhaSeed1' });
     assert.equal(reg.status, 201);
     const seed = await makeApi(portC, reg.data.token).post('/api/seed');
     assert.equal(seed.status, 201);

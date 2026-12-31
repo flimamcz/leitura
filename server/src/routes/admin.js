@@ -58,6 +58,12 @@ router.patch(
     if (password.length < 8 || password.length > 200) {
       return res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
     }
+    // Mesma regra do cadastro: senhas sem letras ou sem números são recusadas.
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      return res
+        .status(400)
+        .json({ error: 'A senha precisa conter letras e números (mínimo 8 caracteres).' });
+    }
     const target = await db.get('SELECT id FROM users WHERE id = ?', id);
     if (!target) return res.status(404).json({ error: 'Usuário não encontrado.' });
 
