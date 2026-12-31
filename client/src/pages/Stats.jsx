@@ -73,7 +73,7 @@ export default function Stats() {
         />
       </div>
 
-      <section className="card chart-card">
+      <section className="section card chart-card">
         <div className="section-head">
           <h2>Páginas por dia</h2>
           <span className="muted section-side">últimos 14 dias</span>
@@ -82,7 +82,7 @@ export default function Stats() {
         <p className="chart-foot muted">{fmtNum.format(total14)} páginas no período</p>
       </section>
 
-      <section className="card chart-card">
+      <section className="section card chart-card">
         <div className="section-head">
           <h2>Livros concluídos</h2>
           <span className="muted section-side">últimos 6 meses</span>
@@ -90,7 +90,7 @@ export default function Stats() {
         <BarChart data={monthlyData} valueSuffix=" livros" />
       </section>
 
-      <section className="card">
+      <section className="section card">
         <h2>Destaques</h2>
         <ul className="highlight-list">
           <li>

@@ -73,7 +73,7 @@ export default function MyYear() {
         </div>
       </header>
 
-      <section className="card goal-card">
+      <section className="section card goal-card">
         <div className="section-head">
           <h2>
             <IconTarget size={18} className="goal-icon" /> Meta de {year}
@@ -147,7 +147,7 @@ export default function MyYear() {
         />
       </div>
 
-      <section className="card chart-card">
+      <section className="section card chart-card">
         <div className="section-head">
           <h2>Livros concluídos</h2>
           <span className="muted section-side">mês a mês em {year}</span>
@@ -155,7 +155,7 @@ export default function MyYear() {
         <BarChart data={monthlyData} valueSuffix=" livros" />
       </section>
 
-      <section className="card">
+      <section className="section card">
         <h2>Destaques do ano</h2>
         <ul className="highlight-list">
           <li>
