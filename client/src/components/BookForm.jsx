@@ -3,6 +3,7 @@ import { COVERS } from '../covers.js';
 import { compressImage } from '../image.js';
 import { IconImage } from '../icons.jsx';
 import { assetUrl } from '../api.js';
+import Rating from './Rating.jsx';
 
 const STATUS_OPTIONS = [
   { value: 'want_to_read', label: 'Quero ler' },
@@ -16,6 +17,7 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
   const [pages, setPages] = useState(initial?.total_pages != null ? String(initial.total_pages) : '');
   const [status, setStatus] = useState(initial?.status ?? 'want_to_read');
   const [cover, setCover] = useState(initial?.cover ?? -1);
+  const [rating, setRating] = useState(initial?.rating ?? null);
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -70,6 +72,7 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
           total_pages: pagesNum,
           status,
           cover,
+          rating,
           notes: notes.trim(),
         },
         image
@@ -118,6 +121,16 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
           onChange={(e) => setPages(e.target.value)}
           placeholder="Ex.: 656"
         />
+      </div>
+
+      <div className="field">
+        <span className="field-label">
+          Sua nota {rating ? `(${rating} de 5)` : '(opcional)'}
+        </span>
+        <Rating value={rating} onChange={setRating} size={26} />
+        <small className="muted rating-hint">
+          Toque numa estrela para marcar; toque de novo na mesma para limpar.
+        </small>
       </div>
 
       <div className="field">

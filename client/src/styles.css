@@ -1777,6 +1777,57 @@ textarea::placeholder {
   background: linear-gradient(135deg, var(--primary) 50%, var(--lavender) 50%);
 }
 
+/* --------------------------------------------------------------- rating */
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rating .star-on {
+  color: var(--accent);
+}
+
+.rating .star-off {
+  color: var(--ink-3);
+}
+
+.rating-btn {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  line-height: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: transform 0.12s;
+}
+
+.rating-btn:hover {
+  transform: scale(1.15);
+}
+
+.rating-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.72rem;
+}
+
+.card-rating {
+  margin-top: 1px;
+}
+
+.detail-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.detail-rating-num {
+  font-size: 0.8rem;
+}
+
 .form-error {
   color: var(--danger);
   font-size: 0.84rem;

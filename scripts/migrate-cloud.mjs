@@ -94,6 +94,7 @@ await insertRows(
     'favorite',
     'notes',
     'cover',
+    'rating',
     'started_at',
     'finished_at',
     'created_at',

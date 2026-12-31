@@ -282,6 +282,38 @@ try {
     await api.patch(`/api/books/${ids.hobbit}`, { favorite: false });
   });
 
+  await test('nota (rating): cria com 1-5, valor inválido → 400, PATCH atualiza/limpa', async () => {
+    const r = await api.post('/api/books', {
+      title: 'Admirável Mundo Novo',
+      total_pages: 311,
+      rating: 4,
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.data.rating, 4);
+
+    const bad = await api.post('/api/books', { title: 'Nota ruim', total_pages: 10, rating: 7 });
+    assert.equal(bad.status, 400);
+    const bad2 = await api.patch(`/api/books/${r.data.id}`, { rating: 0 });
+    assert.equal(bad2.status, 400);
+
+    const upd = await api.patch(`/api/books/${r.data.id}`, { rating: 5 });
+    assert.equal(upd.data.rating, 5);
+    const clr = await api.patch(`/api/books/${r.data.id}`, { rating: null });
+    assert.equal(clr.data.rating, null, 'rating null limpa a nota');
+    await api.del(`/api/books/${r.data.id}`);
+  });
+
+  await test('marcar como lido registra início e fim', async () => {
+    const r = await api.post('/api/books', { title: 'Teste de datas', total_pages: 50 });
+    assert.equal(r.data.started_at, null);
+    assert.equal(r.data.finished_at, null);
+
+    const fin = await api.patch(`/api/books/${r.data.id}`, { status: 'finished' });
+    assert.ok(fin.data.started_at, 'início deve ser preenchido ao marcar como lido');
+    assert.ok(fin.data.finished_at, 'fim deve ser preenchido ao marcar como lido');
+    await api.del(`/api/books/${r.data.id}`);
+  });
+
   await test('fila: reordenar (POST /api/books/reorder)', async () => {
     const d = await api.post('/api/books', { title: 'Esquilo', total_pages: 90 });
     const s = await api.post('/api/books', { title: 'Sófocles', total_pages: 110 });
@@ -607,6 +639,11 @@ try {
     assert.equal(duna.status, 'reading');
     assert.equal(duna.current_page, 214);
     assert.equal(duna.total_pages, 607);
+
+    const vento = r.data.find((b) => b.title === 'O Nome do Vento');
+    assert.equal(vento.rating, 5, 'seed dá nota de exemplo aos livros');
+    const fundacao = r.data.find((b) => b.title === 'Fundação');
+    assert.equal(fundacao.rating, null, 'livro da fila começa sem nota');
   });
 
   await test('seed: streak de 14 dias consecutivos', async () => {

@@ -6,6 +6,7 @@ import ProgressBar, { StatusPill } from '../components/ProgressBar.jsx';
 import ProgressSheet from '../components/ProgressSheet.jsx';
 import Sheet from '../components/Sheet.jsx';
 import BookForm from '../components/BookForm.jsx';
+import Rating from '../components/Rating.jsx';
 import { useToast } from '../components/Toast.jsx';
 import {
   IconChevronLeft,
@@ -108,6 +109,12 @@ export default function BookDetail() {
           <StatusPill status={book.status} />
           <h1>{book.title}</h1>
           <p className="muted">{book.author || 'Autor desconhecido'}</p>
+          {book.rating ? (
+            <span className="detail-rating">
+              <Rating value={book.rating} size={16} />
+              <span className="muted detail-rating-num">{book.rating} de 5</span>
+            </span>
+          ) : null}
           <button
             type="button"
             className={`btn-fav${book.favorite ? ' active' : ''}`}
@@ -183,6 +190,16 @@ export default function BookDetail() {
           <div>
             <dt>Adicionado em</dt>
             <dd>{formatDate(book.created_at)}</dd>
+          </div>
+          <div>
+            <dt>Minha nota</dt>
+            <dd>
+              {book.rating ? (
+                <Rating value={book.rating} size={14} />
+              ) : (
+                '—'
+              )}
+            </dd>
           </div>
           <div>
             <dt>Iniciado em</dt>

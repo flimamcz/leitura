@@ -18,6 +18,7 @@ export async function seedDatabase() {
       position: 0,
       notes: 'A melhor sequência de fantasia que li em anos. A narrativa do Kvothe envolvente do início ao fim.',
       cover: 4,
+      rating: 5,
       started_ago: 130,
       finished_ago: 42,
       created_ago: 140,
@@ -31,6 +32,7 @@ export async function seedDatabase() {
       position: 0,
       notes: 'O ritmo exige paciência no meio do livro, mas o worldbuilding é inacreditável.',
       cover: 1,
+      rating: 4,
       started_ago: 16,
       finished_ago: null,
       created_ago: 20,
@@ -44,6 +46,7 @@ export async function seedDatabase() {
       position: 0,
       notes: 'Leitura rápida e afiada. Assustadoramente atual.',
       cover: 3,
+      rating: 4,
       started_ago: 18,
       finished_ago: 12,
       created_ago: 19,
@@ -57,6 +60,7 @@ export async function seedDatabase() {
       position: 0,
       notes: '',
       cover: 2,
+      rating: 5,
       started_ago: 160,
       finished_ago: 150,
       created_ago: 170,
@@ -70,6 +74,7 @@ export async function seedDatabase() {
       position: 0,
       notes: 'O gato parlante e a visita ao Woland. Maravilhoso.',
       cover: 5,
+      rating: 5,
       started_ago: 100,
       finished_ago: 90,
       created_ago: 110,
@@ -83,6 +88,7 @@ export async function seedDatabase() {
       position: 0,
       notes: 'Ideias de engenharia civil em escala cósmica.',
       cover: 0,
+      rating: 4,
       started_ago: 82,
       finished_ago: 75,
       created_ago: 90,
@@ -131,8 +137,8 @@ export async function seedDatabase() {
   await db.transaction(async () => {
     for (const b of sample) {
       await db.run(
-        `INSERT INTO books (title, author, total_pages, current_page, status, position, notes, cover, started_at, finished_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO books (title, author, total_pages, current_page, status, position, notes, cover, rating, started_at, finished_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         b.title,
         b.author,
         b.total_pages,
@@ -141,6 +147,7 @@ export async function seedDatabase() {
         b.position,
         b.notes,
         b.cover,
+        b.rating ?? null,
         b.started_ago === null ? null : `${daysAgoStr(b.started_ago)} 20:00:00`,
         b.finished_ago === null ? null : `${daysAgoStr(b.finished_ago)} 21:30:00`,
         `${daysAgoStr(b.created_ago)} 09:00:00`,

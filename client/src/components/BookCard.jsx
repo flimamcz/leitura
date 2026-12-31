@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import BookCover from './BookCover.jsx';
 import { ProgressBar } from './ProgressBar.jsx';
+import Rating from './Rating.jsx';
 import { IconStar } from '../icons.jsx';
 import { fmtNum, pct, formatDate, STATUS_META } from '../utils.js';
 
@@ -36,6 +37,9 @@ export default function BookCard({ book, footer, index = 0 }) {
         <span className="card-body">
           <span className="card-title">{book.title}</span>
           <span className="card-author muted">{book.author || 'Autor desconhecido'}</span>
+          {book.rating ? (
+            <Rating value={book.rating} size={12} className="card-rating" />
+          ) : null}
           {book.status === 'reading' ? (
             <>
               <ProgressBar value={book.current_page} max={book.total_pages} />

@@ -8,6 +8,15 @@ import { ah } from '../async-handler.js';
 const router = Router();
 const VALID_STATUS = ['want_to_read', 'reading', 'finished'];
 
+// Nota do livro: inteiro de 1 a 5 ou null (sem nota). undefined também vira
+// null — o campo é opcional no cadastro/edição.
+function parseRating(raw) {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return { ok: false };
+  return { ok: true, value: n };
+}
+
 async function getBookOrFail(req, res) {
   const book = await db.get('SELECT * FROM books WHERE id = ?', Number(req.params.id));
   if (!book) {
@@ -61,7 +70,8 @@ router.get(
 router.post(
   '/',
   ah(async (req, res) => {
-    const { title, author, total_pages, status = 'want_to_read', notes, cover } = req.body ?? {};
+    const { title, author, total_pages, status = 'want_to_read', notes, cover, rating } =
+      req.body ?? {};
 
     const t = String(title ?? '').trim();
     if (!t) return res.status(400).json({ error: 'O título é obrigatório.' });
@@ -71,14 +81,19 @@ router.post(
       return res.status(400).json({ error: 'Informe um número de páginas válido (1 a 20000).' });
     }
 
+    const ratingParsed = parseRating(rating);
+    if (!ratingParsed.ok) {
+      return res.status(400).json({ error: 'A nota deve ser um número inteiro de 1 a 5.' });
+    }
+
     const st = VALID_STATUS.includes(status) ? status : 'want_to_read';
     const now = nowStr();
     const posRow = await db.get('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM books');
     const position = posRow.p;
 
     const info = await db.run(
-      `INSERT INTO books (title, author, total_pages, current_page, status, position, notes, cover, started_at, finished_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO books (title, author, total_pages, current_page, status, position, notes, cover, rating, started_at, finished_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       t,
       String(author ?? '').trim(),
       pages,
@@ -87,6 +102,7 @@ router.post(
       position,
       String(notes ?? ''),
       Number.isInteger(cover) ? cover : -1,
+      ratingParsed.value,
       st === 'want_to_read' ? null : now,
       st === 'finished' ? now : null,
       now,
@@ -146,6 +162,13 @@ router.patch(
     if (b.notes !== undefined) next.notes = String(b.notes);
     if (b.cover !== undefined) next.cover = Number.isInteger(b.cover) ? b.cover : -1;
     if (b.favorite !== undefined) next.favorite = b.favorite ? 1 : 0;
+    if (b.rating !== undefined) {
+      const ratingParsed = parseRating(b.rating);
+      if (!ratingParsed.ok) {
+        return res.status(400).json({ error: 'A nota deve ser um número inteiro de 1 a 5.' });
+      }
+      next.rating = ratingParsed.value;
+    }
 
     if (b.total_pages !== undefined) {
       const pages = Number(b.total_pages);
@@ -178,6 +201,9 @@ router.patch(
         }
 
         if (b.status === 'finished') {
+          // Marcar como lido registra o fim — e garante que o início também
+          // exista (ex.: livro que foi de "quero ler" direto para "já li").
+          if (!next.started_at) next.started_at = now;
           next.finished_at = now;
           await addSession(book.id, next.total_pages - book.current_page, now);
           next.current_page = next.total_pages;
@@ -195,7 +221,7 @@ router.patch(
 
     await db.run(
       `UPDATE books SET title = ?, author = ?, total_pages = ?, current_page = ?, status = ?,
-       favorite = ?, notes = ?, cover = ?, started_at = ?, finished_at = ?, updated_at = ?
+       favorite = ?, notes = ?, cover = ?, rating = ?, started_at = ?, finished_at = ?, updated_at = ?
        WHERE id = ?`,
       next.title,
       next.author,
@@ -205,6 +231,7 @@ router.patch(
       next.favorite,
       next.notes,
       next.cover,
+      next.rating,
       next.started_at,
       next.finished_at,
       next.updated_at,

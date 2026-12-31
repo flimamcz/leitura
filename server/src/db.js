@@ -26,6 +26,7 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'want_to_read',
      position INTEGER NOT NULL DEFAULT 0,
      favorite INTEGER NOT NULL DEFAULT 0,
+     rating INTEGER,
      notes TEXT NOT NULL DEFAULT '',
      cover INTEGER NOT NULL DEFAULT -1,
      started_at TEXT,
@@ -90,12 +91,17 @@ const ready = (async () => {
     if (client) await client.execute(sql);
     else raw.exec(sql);
   }
-  // Migração leve: coluna de capa enviada pelo usuário (bancos antigos).
-  try {
-    if (client) await client.execute('ALTER TABLE books ADD COLUMN cover_url TEXT');
-    else raw.exec('ALTER TABLE books ADD COLUMN cover_url TEXT');
-  } catch {
-    /* coluna já existe */
+  // Migração leve: colunas adicionadas depois do lançamento (bancos antigos).
+  for (const ddl of [
+    'ALTER TABLE books ADD COLUMN cover_url TEXT',
+    'ALTER TABLE books ADD COLUMN rating INTEGER',
+  ]) {
+    try {
+      if (client) await client.execute(ddl);
+      else raw.exec(ddl);
+    } catch {
+      /* coluna já existe */
+    }
   }
 })();
 
