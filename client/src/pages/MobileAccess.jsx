@@ -48,7 +48,14 @@ export default function MobileAccess() {
     }
   }
 
-  const address = info ? info.primary ?? info.urls[0] ?? null : null;
+  // Hospedado (front em outro domínio que a API): o endereço compartilhado é
+  // a própria origem da página — funciona de qualquer lugar, não só na rede.
+  const hosted = Boolean(import.meta.env.VITE_API_BASE);
+  const address = hosted
+    ? window.location.origin
+    : info
+      ? info.primary ?? info.urls[0] ?? null
+      : null;
 
   // QR do endereço (SVG inline): scanner lê de qualquer distância, nos dois temas
   useEffect(() => {
@@ -102,7 +109,8 @@ export default function MobileAccess() {
         <>
           <div className="card addr-card">
             <span className="addr-label">
-              <IconMobile size={15} /> Endereço neste computador
+              <IconMobile size={15} />{' '}
+              {hosted ? 'Endereço do app (de qualquer lugar)' : 'Endereço neste computador'}
             </span>
             {address ? (
               <>
@@ -181,25 +189,40 @@ export default function MobileAccess() {
           <div className="card addr-steps-card">
             <h2>Como abrir no celular ou tablet</h2>
             <ol className="addr-steps">
-              <li>
-                Conecte o celular ou tablet na <strong>mesma rede</strong> (Wi-Fi) deste
-                computador.
-              </li>
-              <li>
-                <strong>Escaneie o QR code</strong> acima — ou toque em{' '}
-                <strong>Copiar</strong> e cole o endereço na barra do navegador.
-              </li>
-              <li>
-                Rede de empresa pode isolar os aparelhos entre si — se não abrir, teste
-                com outro aparelho.
-              </li>
+              {hosted ? (
+                <>
+                  <li>
+                    <strong>Escaneie o QR code</strong> acima — ou toque em{' '}
+                    <strong>Copiar</strong> e cole o endereço na barra do navegador.
+                  </li>
+                  <li>
+                    Funciona de <strong>qualquer lugar</strong>: a estante está na nuvem,
+                    não precisa estar na mesma rede.
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    Conecte o celular ou tablet na <strong>mesma rede</strong> (Wi-Fi) deste
+                    computador.
+                  </li>
+                  <li>
+                    <strong>Escaneie o QR code</strong> acima — ou toque em{' '}
+                    <strong>Copiar</strong> e cole o endereço na barra do navegador.
+                  </li>
+                  <li>
+                    Rede de empresa pode isolar os aparelhos entre si — se não abrir, teste
+                    com outro aparelho.
+                  </li>
+                </>
+              )}
             </ol>
           </div>
 
           <p className="muted addr-note">
-            O Estante precisa estar aberto neste computador (ele roda em segundo plano).
-            Celular e computador acessam os <strong>mesmos dados</strong> — tudo
-            sincronizado.
+            {hosted
+              ? 'A estante está na nuvem: celular, tablet e computador acessam os mesmos dados de qualquer lugar.'
+              : 'O Estante precisa estar aberto neste computador (ele roda em segundo plano). Celular e computador acessam os mesmos dados — tudo sincronizado.'}
           </p>
         </>
       )}

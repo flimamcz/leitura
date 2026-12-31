@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { COVERS } from '../covers.js';
 import { compressImage } from '../image.js';
 import { IconImage } from '../icons.jsx';
+import { assetUrl } from '../api.js';
 
 const STATUS_OPTIONS = [
   { value: 'want_to_read', label: 'Quero ler' },
@@ -19,8 +20,10 @@ export default function BookForm({ initial = null, submitLabel = 'Salvar', onSub
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // imagem de capa: preview (data URL ou null) + flag de alteração
-  const [coverPreview, setCoverPreview] = useState(initial?.cover_url ?? null);
+  // imagem de capa: preview (data URL, URL prefixada ou null) + flag de alteração
+  const [coverPreview, setCoverPreview] = useState(
+    initial?.cover_url ? assetUrl(initial.cover_url) : null
+  );
   const [coverDirty, setCoverDirty] = useState(false);
   const fileRef = useRef(null);
 

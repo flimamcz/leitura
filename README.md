@@ -90,6 +90,52 @@ Windows — sem nenhum passo manual em `.bat`/terminal.
 Redes corporativas com *client isolation* podem impedir aparelhos de se enxergarem —
 nesse caso o teste é feito aparelho a aparelho.
 
+## Hospedagem na nuvem (Vercel + Render + Turso)
+
+O app também roda online, dividido em três serviços gratuitos:
+
+- **Frontend (Vercel)** — o build estático de `client/` (React/Vite);
+- **API (Render)** — o servidor Express, definido pelo `render.yaml` na raiz;
+- **Banco (Turso)** — SQLite (libSQL) hospedado. O disco do container do
+  Render é efêmero, então o banco (e as capas) não podem morar nele.
+
+O servidor decide o modo pela variável `TURSO_URL`: definida, usa o Turso
+(capas na tabela `covers`); sem ela, usa o SQLite local (exe e dev). O código
+das rotas é o mesmo nos dois modos (API assíncrona).
+
+### Passo a passo
+
+1. **Turso (banco)** — conta no [turso.tech](https://turso.tech) → crie um
+   database (ex.: `estante`) → copie a URL `libsql://...` e um token de
+   acesso. Pela CLI: `turso db create estante` e
+   `turso db tokens create estante`.
+2. **Render (API)** — conta no [render.com](https://render.com) → *New →
+   Blueprint* → escolha este repositório (o `render.yaml` já está lá) →
+   preencha as variáveis `TURSO_URL` e `TURSO_AUTH_TOKEN`. A API sai em
+   `https://<nome>.onrender.com`. No plano free o serviço dorme após 15
+   minutos sem acesso — o primeiro clique depois disso demora alguns segundos.
+3. **Vercel (frontend)** — conta no [vercel.com](https://vercel.com) → *New
+   Project* → escolha este repositório → **Root Directory: `client`** (o
+   framework Vite é detectado sozinho) → variável de ambiente `VITE_API_BASE`
+   com a URL da API do passo 2 (ex.: `https://estante-api.onrender.com`) →
+   deploy. O roteamento de SPA já está em `client/vercel.json`.
+
+O frontend passa a chamar a API via `VITE_API_BASE` (todo caminho de `api.js`
+e as imagens de capa são prefixados). A página **Acesso móvel**, em modo
+hospedado, mostra a URL pública do app — o QR code funciona de qualquer
+lugar, não só na rede local.
+
+### Levar os dados locais para a nuvem (opcional)
+
+```bash
+# com TURSO_URL e TURSO_AUTH_TOKEN no ambiente:
+node scripts/migrate-cloud.mjs "C:\Users\voce\AppData\Local\Programs\Estante\estante-data"
+```
+
+O script lê o SQLite local (livros, sessões, coleções, configurações) e as
+capas da pasta `covers`, e grava tudo no Turso. Ele recusa rodar contra um
+banco remoto já populado — a menos de `--force`.
+
 ## Testes
 
 ```bash

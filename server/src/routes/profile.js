@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db.js';
+import { ah } from '../async-handler.js';
 
 const router = Router();
 
@@ -19,86 +20,94 @@ const DEFAULTS = {
   palette: 'rose',
 };
 
-function getSetting(key) {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+async function getSetting(key) {
+  const row = await db.get('SELECT value FROM settings WHERE key = ?', key);
   return row === undefined ? DEFAULTS[key] : row.value;
 }
 
-function setSetting(key, value) {
-  db.prepare(
+async function setSetting(key, value) {
+  await db.run(
     `INSERT INTO settings (key, value) VALUES (?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-  ).run(key, value);
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    key,
+    value
+  );
 }
 
-function readProfile() {
+async function readProfile() {
   return {
-    name: getSetting('profile_name'),
-    avatar: getSetting('profile_avatar'),
-    appName: getSetting('app_name'),
-    showQuote: getSetting('show_quote') === '1',
-    quoteCategory: getSetting('quote_category'),
-    palette: getSetting('palette'),
+    name: await getSetting('profile_name'),
+    avatar: await getSetting('profile_avatar'),
+    appName: await getSetting('app_name'),
+    showQuote: (await getSetting('show_quote')) === '1',
+    quoteCategory: await getSetting('quote_category'),
+    palette: await getSetting('palette'),
   };
 }
 
 // GET /api/profile — perfil + configurações (nome, foto, nome do app, citação)
-router.get('/', (_req, res) => {
-  res.json(readProfile());
-});
+router.get(
+  '/',
+  ah(async (_req, res) => {
+    res.json(await readProfile());
+  })
+);
 
 // PATCH /api/profile — atualiza apenas os campos enviados
-router.patch('/', (req, res) => {
-  const b = req.body || {};
+router.patch(
+  '/',
+  ah(async (req, res) => {
+    const b = req.body || {};
 
-  if (b.name !== undefined) {
-    const name = String(b.name).trim();
-    if (name.length > 60) {
-      return res.status(400).json({ error: 'O nome pode ter no máximo 60 caracteres.' });
+    if (b.name !== undefined) {
+      const name = String(b.name).trim();
+      if (name.length > 60) {
+        return res.status(400).json({ error: 'O nome pode ter no máximo 60 caracteres.' });
+      }
+      await setSetting('profile_name', name);
     }
-    setSetting('profile_name', name);
-  }
 
-  if (b.avatar !== undefined) {
-    const avatar = String(b.avatar ?? '');
-    if (avatar !== '' && !/^data:image\/[a-z0-9.+-]+;base64,/i.test(avatar)) {
-      return res.status(400).json({ error: 'A foto de perfil precisa ser uma imagem.' });
+    if (b.avatar !== undefined) {
+      const avatar = String(b.avatar ?? '');
+      if (avatar !== '' && !/^data:image\/[a-z0-9.+-]+;base64,/i.test(avatar)) {
+        return res.status(400).json({ error: 'A foto de perfil precisa ser uma imagem.' });
+      }
+      if (avatar.length > 2 * 1024 * 1024) {
+        return res.status(400).json({ error: 'A foto de perfil é muito grande.' });
+      }
+      await setSetting('profile_avatar', avatar);
     }
-    if (avatar.length > 2 * 1024 * 1024) {
-      return res.status(400).json({ error: 'A foto de perfil é muito grande.' });
+
+    if (b.appName !== undefined) {
+      const appName = String(b.appName).trim() || 'Estante';
+      if (appName.length > 40) {
+        return res.status(400).json({ error: 'O nome do app pode ter no máximo 40 caracteres.' });
+      }
+      await setSetting('app_name', appName);
     }
-    setSetting('profile_avatar', avatar);
-  }
 
-  if (b.appName !== undefined) {
-    const appName = String(b.appName).trim() || 'Estante';
-    if (appName.length > 40) {
-      return res.status(400).json({ error: 'O nome do app pode ter no máximo 40 caracteres.' });
+    if (b.showQuote !== undefined) {
+      await setSetting('show_quote', b.showQuote ? '1' : '0');
     }
-    setSetting('app_name', appName);
-  }
 
-  if (b.showQuote !== undefined) {
-    setSetting('show_quote', b.showQuote ? '1' : '0');
-  }
-
-  if (b.quoteCategory !== undefined) {
-    const cat = String(b.quoteCategory);
-    if (!CATEGORIES.includes(cat)) {
-      return res.status(400).json({ error: 'Categoria de citação inválida.' });
+    if (b.quoteCategory !== undefined) {
+      const cat = String(b.quoteCategory);
+      if (!CATEGORIES.includes(cat)) {
+        return res.status(400).json({ error: 'Categoria de citação inválida.' });
+      }
+      await setSetting('quote_category', cat);
     }
-    setSetting('quote_category', cat);
-  }
 
-  if (b.palette !== undefined) {
-    const pal = String(b.palette);
-    if (!PALETTES.includes(pal)) {
-      return res.status(400).json({ error: 'Paleta de cores inválida.' });
+    if (b.palette !== undefined) {
+      const pal = String(b.palette);
+      if (!PALETTES.includes(pal)) {
+        return res.status(400).json({ error: 'Paleta de cores inválida.' });
+      }
+      await setSetting('palette', pal);
     }
-    setSetting('palette', pal);
-  }
 
-  res.json(readProfile());
-});
+    res.json(await readProfile());
+  })
+);
 
 export default router;

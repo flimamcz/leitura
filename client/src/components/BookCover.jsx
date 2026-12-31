@@ -1,11 +1,12 @@
 import { coverPalette } from '../covers.js';
+import { assetUrl } from '../api.js';
 
 export default function BookCover({ book, size = 'md' }) {
   if (book.cover_url) {
     return (
       <img
         className={`cover cover--${size} cover--img`}
-        src={book.cover_url}
+        src={assetUrl(book.cover_url)}
         alt={`Capa de ${book.title}`}
         loading="lazy"
         decoding="async"

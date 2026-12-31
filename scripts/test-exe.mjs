@@ -215,11 +215,33 @@ await check('porta ocupada por outro programa → cai para a próxima (4351 → 
   }
 });
 
-await check('sem PORT: usa 4321 (ou a primeira livre a partir dela)', async () => {
-  const expected = (await isPortTaken(4321)) ? 4322 : 4321;
+await check('sem PORT: usa 4321, desvia de porta ocupada, respeita instância única', async () => {
+  // 4321 ocupado por OUTRO Estante (ex.: app instalado no ar): a nova
+  // execução só detecta a instância e sai com código 0 (comportamento
+  // esperado). Ocupado por outro programa qualquer: desvia pra 4322.
+  let estanteOn4321 = false;
+  try {
+    const r = await fetch('http://127.0.0.1:4321/api/health');
+    estanteOn4321 = (r.headers.get('x-estante') ?? '') === '1';
+  } catch {
+    /* nada em 4321 */
+  }
+
   const c = start(null);
   try {
-    await waitHttp(`http://127.0.0.1:${expected}/api/health`, 20000);
+    if (estanteOn4321) {
+      const code = await new Promise((resolve) => {
+        const t = setTimeout(() => resolve('timeout'), 10000);
+        c.child.once('exit', (n) => {
+          clearTimeout(t);
+          resolve(n);
+        });
+      });
+      assert.equal(code, 0, 'com um Estante já no ar, a execução repetida sai com 0');
+    } else {
+      const expected = (await isPortTaken(4321)) ? 4322 : 4321;
+      await waitHttp(`http://127.0.0.1:${expected}/api/health`, 20000);
+    }
   } finally {
     c.child.kill();
   }

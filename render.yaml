@@ -1,0 +1,17 @@
+# Versão hospedada: a API roda no Render e o banco SQLite no Turso
+# (libSQL) — o disco do container é efêmero, então o banco mora fora dele.
+# O frontend estático vai para o Vercel (pasta client/, ver client/vercel.json).
+# Passo a passo completo na seção "Hospedagem na nuvem" do README.
+services:
+  - type: web
+    name: estante-api
+    runtime: node
+    plan: free
+    buildCommand: cd server && npm ci
+    startCommand: node server/src/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: TURSO_URL
+        sync: false # cole libsql://... do seu banco Turso no dashboard
+      - key: TURSO_AUTH_TOKEN
+        sync: false # cole o token do banco Turso no dashboard

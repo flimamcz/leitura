@@ -1,5 +1,14 @@
+// No dev e no exe, o frontend e a API vivem na mesma origem (caminhos relativos).
+// Na versão hospedada (front no Vercel, API no Render) o build define
+// VITE_API_BASE e tudo precisa do prefixo.
+const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
+
+// Prefixa caminhos do servidor (ex.: "/covers/x.jpg") quando o front está
+// em outra origem.
+export const assetUrl = (path) => (path ? BASE + path : path);
+
 async function request(url, options) {
-  const res = await fetch(url, {
+  const res = await fetch(BASE + url, {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });
