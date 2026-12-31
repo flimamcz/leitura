@@ -80,9 +80,13 @@ admin para liberar o firewall (UAC) e abre o app no navegador.
 
 O app escuta em **todas as interfaces** (o exe faz bind curinga; no dev o Vite usa
 `server.host: true`): na mesma rede, outros aparelhos abrem `http://IP-DESTE-PC:4321`
-(o IP aparece no console do servidor e no `ipconfig`). O Windows Firewall só libera
-depois de **uma** confirmação: clique duplo em `release/Liberar-rede.bat` (pede UAC;
-cria a regra de entrada para o `Estante.exe` — cobre qualquer porta da escada 4321+).
+(o IP aparece no console do servidor e no `ipconfig`). A regra de firewall (entrada
+para o `Estante.exe` — cobre qualquer porta da escada 4321+) é **criada pelo
+instalador**, num único pedido de permissão — a interação com quem não é de TI é
+apenas executar. O exe ainda confere a regra a cada boot e a cria silenciosamente
+se estiver elevado; se faltar sem elevar, a página **Acesso móvel** mostra um card
+com botão de um toque ("Autorizar acesso do celular") que pede a autorização ao
+Windows — sem nenhum passo manual em `.bat`/terminal.
 Redes corporativas com *client isolation* podem impedir aparelhos de se enxergarem —
 nesse caso o teste é feito aparelho a aparelho.
 

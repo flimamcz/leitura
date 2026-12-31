@@ -2688,6 +2688,23 @@ textarea::placeholder {
   margin: 0 0 4px;
 }
 
+/* firewall pendente: card com botão de UM toque (UX para leigos) */
+
+.fw-card {
+  border-color: var(--accent);
+}
+
+.fw-side h2 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.fw-side .muted {
+  margin-bottom: 12px;
+}
+
 /* --------------------------------------------------------- telas baixinhas
    Laptops de altura ~768px (ex.: 1366x768): apertamos o ritmo vertical —
    paddings, margens e o QR menores — para rolar bem menos (páginas leves

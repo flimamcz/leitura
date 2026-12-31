@@ -26,6 +26,7 @@ function start(port, extraEnv = {}) {
   const child = spawn(EXE, [], {
     env: {
       ESTANTE_NO_BROWSER: '1',
+      ESTANTE_NO_FIREWALL: '1', // não mexer no firewall durante os testes
       ESTANTE_DATA_DIR: tmp,
       ...(port != null ? { PORT: String(port) } : {}),
       ...extraEnv,

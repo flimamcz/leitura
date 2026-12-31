@@ -12,6 +12,7 @@ export default function MobileAccess() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState('');
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -27,6 +28,25 @@ export default function MobileAccess() {
       alive = false;
     };
   }, []);
+
+  // firewall pendente: um toque pede a autorização ao Windows e o app
+  // confere de novo alguns segundos depois
+  async function authorize() {
+    setAsking(true);
+    try {
+      await api.allowFirewall();
+      setTimeout(() => {
+        api
+          .getNetwork()
+          .then(setInfo)
+          .catch(() => {});
+        setAsking(false);
+      }, 5000);
+    } catch {
+      toast('Não deu para pedir a autorização — tente de novo.', 'error');
+      setAsking(false);
+    }
+  }
 
   const address = info ? info.primary ?? info.urls[0] ?? null : null;
 
@@ -137,6 +157,27 @@ export default function MobileAccess() {
             </div>
           ) : null}
 
+          {info.firewallOk === false ? (
+            <div className="card fw-card">
+              <div className="fw-side">
+                <h2>Falta um toque seu</h2>
+                <p className="muted">
+                  O Windows ainda não deixou o celular entrar neste PC. Toque no botão
+                  e, na janela que aparecer, clique em <strong>Sim</strong> — é só
+                  dessa única vez.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={authorize}
+                  disabled={asking}
+                >
+                  {asking ? 'Aguardando o Windows…' : 'Autorizar acesso do celular'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           <div className="card addr-steps-card">
             <h2>Como abrir no celular ou tablet</h2>
             <ol className="addr-steps">
@@ -145,18 +186,12 @@ export default function MobileAccess() {
                 computador.
               </li>
               <li>
-                No celular ou tablet: <strong>escaneie o QR code</strong> acima, ou
-                digite o endereço — toque em <strong>Copiar</strong> e cole na barra de
-                endereços.
-              </li>
-              <li>
-                Não abriu de primeira? Libere o firewall do computador: dois cliques em{' '}
-                <strong>“Liberar Estante na rede”</strong> (área de trabalho) ou em{' '}
-                <strong>Liberar-rede.bat</strong> (pasta do programa).
+                <strong>Escaneie o QR code</strong> acima — ou toque em{' '}
+                <strong>Copiar</strong> e cole o endereço na barra do navegador.
               </li>
               <li>
                 Rede de empresa pode isolar os aparelhos entre si — se não abrir, teste
-                com outro aparelho ou fale com a TI.
+                com outro aparelho.
               </li>
             </ol>
           </div>

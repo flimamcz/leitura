@@ -1,8 +1,31 @@
 import { Router } from 'express';
 import os from 'node:os';
 import dgram from 'node:dgram';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
+const runFile = promisify(execFile);
 const router = Router();
+
+// Regra de firewall que libera o app na rede local (criada pelo instalador
+// com permissão de admin; o app não repete pedidos sozinha).
+const FW_RULE = 'Estante (diario de leitura)';
+
+// A regra existe? Ler não exige admin. Em dúvida (dev, netsh restrito),
+// responde true pra não assustar com card de firewall à toa.
+async function firewallRuleExists() {
+  if (process.platform !== 'win32') return true;
+  try {
+    const { stdout } = await runFile(
+      'netsh.exe',
+      ['advfirewall', 'firewall', 'show', 'rule', `name=${FW_RULE}`],
+      { windowsHide: true, encoding: 'utf8' }
+    );
+    return (stdout || '').includes(FW_RULE);
+  } catch {
+    return true;
+  }
+}
 
 // Descobre o IP principal: o adaptador que o sistema usaria para sair pela
 // rede (rota default). O "connect" de um socket UDP não envia pacote nenhum
@@ -60,7 +83,32 @@ router.get('/', async (_req, res) => {
     port,
     primary: primary ? `http://${primary}:${port}` : null,
     urls: ordered.map((ip) => `http://${ip}:${port}`),
+    firewallOk: await firewallRuleExists(),
   });
+});
+
+// POST /api/network/allow — botão de UM toque na página "Acesso móvel":
+// pede a elevação ao Windows (UAC) e cria a regra. Só roda quando a pessoa
+// toca no botão; o app nunca dispara isso sozinha (leigos não devem ver
+// janelas de permissão sem contexto).
+router.post('/allow', (_req, res) => {
+  if (process.env.ESTANTE_NO_FIREWALL || process.platform !== 'win32') {
+    return res.json({ ok: true, skipped: true });
+  }
+  const inner = Buffer.from(
+    `netsh advfirewall firewall add rule name="${FW_RULE}" dir=in action=allow program="${process.execPath}" enable=yes profile=any`,
+    'utf16le'
+  ).toString('base64');
+  spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      `Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','${inner}'`,
+    ],
+    { detached: true, stdio: 'ignore' }
+  ).unref();
+  res.json({ ok: true });
 });
 
 export default router;

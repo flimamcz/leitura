@@ -44,4 +44,5 @@ export const api = {
     request('/api/profile', { method: 'PATCH', body: JSON.stringify(body) }),
 
   getNetwork: () => request('/api/network'),
+  allowFirewall: () => request('/api/network/allow', { method: 'POST' }),
 };

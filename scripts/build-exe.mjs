@@ -110,8 +110,9 @@ ACESSO EM OUTROS APARELHOS (MESMA REDE)
 - O app escuta em todas as interfaces: celular ou outro PC na MESMA rede
   abre http://IP-DESTE-PC:4321 (o IP aparece no comando "ipconfig",
   linha "Endereço IPv4").
-- Na primeira vez, libere o firewall do Windows: clique duplo em
-  "Liberar-rede.bat", nesta pasta (o Windows pede permissão de admin).
+- O firewall é liberado pelo instalador (um pedido de permissão na
+  instalação). Se faltar alguma coisa, a página "Acesso móvel" do app
+  mostra um botão de um toque para autorizar.
 - Redes corporativas às vezes isolam os aparelhos entre si (client
   isolation): se o celular não abrir, teste com outro PC na mesma rede.
 
@@ -163,37 +164,6 @@ shell.Run "taskkill /IM Estante.exe /F", 0, False
 
 fs.writeFileSync(path.join(RELEASE, 'Estante - iniciar.vbs'), iniciarVbs);
 fs.writeFileSync(path.join(RELEASE, 'Estante - parar.vbs'), pararVbs);
-
-// Liberação do firewall para acesso pela rede local. O .bat é ASCII puro
-// (codepage do cmd) e se auto-eleva: sem admin ele re-executa via UAC.
-const liberarRedeBat = `@echo off
-rem ==========================================================
-rem  Libera o Estante no Firewall do Windows.
-rem  Permite que celular/PC da MESMA REDE abram o app.
-rem  Clique duplo - o Windows vai pedir permissao de admin (UAC).
-rem ==========================================================
-net session >nul 2>&1
-if %errorlevel% neq 0 (
-  echo >>> Pedindo permissao de administrador (UAC)...
-  powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-  exit /b
-)
-netsh advfirewall firewall show rule name="Estante (diario de leitura)" | find /i "Estante (diario de leitura)" >nul 2>&1
-if %errorlevel% equ 0 (
-  echo A regra do firewall ja existe. Nada a fazer.
-) else (
-  netsh advfirewall firewall add rule name="Estante (diario de leitura)" dir=in action=allow program="%~dp0Estante.exe" enable=yes profile=any
-  echo.
-  echo Pronto! Rede local liberada para o Estante.
-)
-echo.
-echo Nos outros aparelhos da mesma rede, abra:
-echo   http://IP-DESTE-PC:4321   (o IP aparece no "ipconfig")
-echo.
-pause
-`;
-
-fs.writeFileSync(path.join(RELEASE, 'Liberar-rede.bat'), liberarRedeBat);
 
 const mb = (fs.statSync(EXE).size / (1024 * 1024)).toFixed(1);
 console.log('');

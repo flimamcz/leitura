@@ -8,8 +8,11 @@
 // app. O navegador é aberto pelo próprio processo (nunca por script), porque
 // a política de TI da empresa bloqueia o WSH abrindo URLs.
 import './env.mjs'; // deve vir primeiro: define ESTANTE_DATA_DIR antes do app carregar
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import os from 'node:os';
+
+const runFile = promisify(execFile);
 import { createApp } from '../server/src/app.js';
 import { DATA_DIR } from '../server/src/paths.js';
 import { serveEmbeddedAssets } from './generated/assets.mjs';
@@ -40,6 +43,42 @@ function openBrowser(url) {
     }
   } catch {
     // sem navegador automático — a URL impressa no console resolve
+  }
+}
+
+// ------------------------------------------------------------- firewall
+// Ao subir, o app confere a regra do firewall e, se faltar, tenta criá-la
+// direto (só funciona se estiver elevado). Sem permissão, fica quieto: para
+// quem não é de TI, janela de permissão sem contexto só assusta — o botão de
+// um toque na página "Acesso móvel" é o caminho do usuário. ESTANTE_NO_FIREWALL
+// desliga tudo (usado pelos testes).
+const FW_RULE = 'Estante (diario de leitura)';
+
+async function ensureFirewallRule() {
+  if (process.env.ESTANTE_NO_FIREWALL || process.platform !== 'win32') return;
+  const opts = { windowsHide: true, encoding: 'utf8' };
+  try {
+    const { stdout } = await runFile(
+      'netsh.exe',
+      ['advfirewall', 'firewall', 'show', 'rule', `name=${FW_RULE}`],
+      opts
+    );
+    if ((stdout || '').includes(FW_RULE)) return;
+  } catch {
+    return; // não dá pra conferir — não mexe em nada
+  }
+  try {
+    await runFile(
+      'netsh.exe',
+      [
+        'advfirewall', 'firewall', 'add', 'rule',
+        `name=${FW_RULE}`, 'dir=in', 'action=allow',
+        `program=${process.execPath}`, 'enable=yes', 'profile=any',
+      ],
+      opts
+    );
+  } catch {
+    /* sem admin — a página Acesso móvel mostra o botão de autorização */
   }
 }
 
@@ -101,6 +140,7 @@ function listen(port, attempt = 0) {
     console.log('     O app continua no ar em segundo plano.');
     console.log('     Para encerrá-lo: "Estante - parar.vbs" ou feche esta janela.');
     console.log('');
+    ensureFirewallRule(); // não bloqueia: roda em paralelo com o uso do app
     openBrowser(url);
   });
 }

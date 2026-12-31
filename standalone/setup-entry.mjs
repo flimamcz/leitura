@@ -48,36 +48,6 @@ Set shell = CreateObject("WScript.Shell")
 shell.Run "taskkill /IM Estante.exe /F", 0, False
 `;
 
-// O .bat é ASCII puro (codepage do cmd) e se auto-eleva via UAC.
-function liberarRedeBat() {
-  return `@echo off
-rem ==========================================================
-rem  Libera o Estante no Firewall do Windows.
-rem  Permite que celular/PC da MESMA REDE abram o app.
-rem  Clique duplo - o Windows vai pedir permissao de admin (UAC).
-rem ==========================================================
-net session >nul 2>&1
-if %errorlevel% neq 0 (
-  echo >>> Pedindo permissao de administrador (UAC)...
-  powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-  exit /b
-)
-netsh advfirewall firewall show rule name="${RULE_NAME}" | find /i "${RULE_NAME}" >nul 2>&1
-if %errorlevel% equ 0 (
-  echo A regra do firewall ja existe. Nada a fazer.
-) else (
-  netsh advfirewall firewall add rule name="${RULE_NAME}" dir=in action=allow program="%~dp0Estante.exe" enable=yes profile=any
-  echo.
-  echo Pronto! Rede local liberada para o Estante.
-)
-echo.
-echo Nos outros aparelhos da mesma rede, abra:
-echo   http://IP-DESTE-PC:4321   (o IP aparece no "ipconfig")
-echo.
-pause
-`;
-}
-
 function desinstalarBat() {
   // depois que este script termina, um powershell atrasado apaga a pasta
   // (o cmd que executa o .bat não consegue apagar a si mesmo em tempo)
@@ -124,7 +94,8 @@ const LEIA_ME = `ESTANTE — diário de leitura
   http://localhost:4321. O app roda em segundo plano, sem janela.
 - Pode fechar a aba do navegador: o app continua no ar.
 - Celular/tablet na MESMA rede: abra http://IP-DESTE-PC:4321
-  (na primeira vez, "Liberar Estante na rede" da area de trabalho).
+  (o firewall e liberado pelo instalador; se algo faltar, a pagina
+  "Acesso movel" do app mostra um botao de um toque para autorizar).
 
  DADOS
 - Pasta estante-data ao lado deste executavel (aqui nesta pasta).
@@ -155,12 +126,14 @@ $startup = [Environment]::GetFolderPath('Startup')
 $prog = Join-Path ([Environment]::GetFolderPath('Programs')) 'Estante'
 New-Item -ItemType Directory -Force -Path $prog | Out-Null
 $iniciar = Join-Path $dir 'Estante - iniciar.vbs'
+# o atalho manual de firewall foi aposentado: o instalador libera na hora,
+# e a página "Acesso móvel" tem o botão de um toque se algo faltar
+Remove-Item (Join-Path $desktop 'Liberar Estante na rede.lnk') -Force -ErrorAction SilentlyContinue
 $items = @(
   @{ P = (Join-Path $desktop 'Estante.lnk'); T = $iniciar; D = 'Abre o Estante no navegador' },
   @{ P = (Join-Path $startup 'Estante.lnk'); T = $iniciar; D = 'Abre o Estante no logon' },
   @{ P = (Join-Path $prog 'Estante.lnk'); T = $iniciar; D = 'Abre o Estante no navegador' },
-  @{ P = (Join-Path $prog 'Desinstalar Estante.lnk'); T = (Join-Path $dir 'Desinstalar Estante.bat'); D = 'Desinstala o Estante' },
-  @{ P = (Join-Path $desktop 'Liberar Estante na rede.lnk'); T = (Join-Path $dir 'Liberar-rede.bat'); D = 'Libera o Estante no firewall' }
+  @{ P = (Join-Path $prog 'Desinstalar Estante.lnk'); T = (Join-Path $dir 'Desinstalar Estante.bat'); D = 'Desinstala o Estante' }
 )
 foreach ($i in $items) {
   $lnk = $ws.CreateShortcut($i.P)
@@ -213,8 +186,9 @@ function main() {
   }
   fs.writeFileSync(path.join(INSTALL_DIR, 'Estante - iniciar.vbs'), INICIAR_VBS);
   fs.writeFileSync(path.join(INSTALL_DIR, 'Estante - parar.vbs'), PARAR_VBS);
-  fs.writeFileSync(path.join(INSTALL_DIR, 'Liberar-rede.bat'), liberarRedeBat());
   fs.writeFileSync(path.join(INSTALL_DIR, 'Desinstalar Estante.bat'), desinstalarBat());
+  // limpeza de artefatos legados de versões antigas
+  fs.rmSync(path.join(INSTALL_DIR, 'Liberar-rede.bat'), { force: true });
   fs.writeFileSync(path.join(INSTALL_DIR, 'LEIA-ME.txt'), LEIA_ME);
   console.log('  ✓ scripts, ícone e LEIA-ME gravados');
 
