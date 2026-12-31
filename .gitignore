@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.db
+*.db-shm
+*.db-wal
+server/data/
+standalone/dist/
+standalone/dist-setup/
+standalone/generated/
+release/
+.DS_Store
+*.local
